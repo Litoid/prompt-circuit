@@ -1,7 +1,7 @@
-// made by alienGraphs | VisualPrompter top bar, 2-tab switcher, and zero-token pre-flight composer
+// made by alienGraphs | VisualPrompter header, segmented tabs, Prompt Score bar, and composer
 
 import { esc } from './escape.js';
-import { icon } from './icons.js';
+import { formatTokens, icon } from './icons.js';
 import { STARTER_PRESETS } from './presets.js';
 
 // ===== TOP BAR RENDERER =====
@@ -27,7 +27,7 @@ export function renderTopBar({ runtimeMode, byokKey, thinkingLevel }) {
           class="elastic-btn icon-only"
           data-action="open-key-modal"
           aria-label="Configure Gemini API key"
-          title="${byokKey ? 'Live Gemini key active' : 'Connect Gemini API key'}"
+          title="${byokKey ? 'Saved Gemini key active' : 'Connect Gemini API key'}"
         >
           ${byokKey ? icon('sparkles', 16, '#34eab0') : icon('key', 16)}
         </button>
@@ -36,26 +36,26 @@ export function renderTopBar({ runtimeMode, byokKey, thinkingLevel }) {
   `;
 }
 
-// ===== MAIN 2-TAB SWITCHER =====
+// ===== SEGMENTED 2-TAB BAR (NON-CTA ACTIVE TAB STYLE) =====
 export function renderMainTabs(activeTab) {
   return `
-    <nav class="main-tabs" role="tablist" aria-label="Workspace mode">
+    <nav class="seg-tabs" role="tablist" aria-label="Workspace section">
       <button
         type="button"
         role="tab"
         aria-selected="${activeTab === 'preflight'}"
-        class="elastic-btn ${activeTab === 'preflight' ? 'primary' : ''}"
+        class="seg-tab ${activeTab === 'preflight' ? 'active' : ''}"
         data-action="set-main-tab"
         data-tab="preflight"
       >
         ${icon('cpu', 15)}
-        <span>Pre-Flight</span>
+        <span>Prompt Check</span>
       </button>
       <button
         type="button"
         role="tab"
         aria-selected="${activeTab === 'mind'}"
-        class="elastic-btn ${activeTab === 'mind' ? 'primary' : ''}"
+        class="seg-tab ${activeTab === 'mind' ? 'active' : ''}"
         data-action="set-main-tab"
         data-tab="mind"
       >
@@ -66,29 +66,50 @@ export function renderMainTabs(activeTab) {
   `;
 }
 
-// ===== SIGNAL DENSITY BAR =====
-export function renderDensityBar({ density, rawTokens, isLiveHeuristic }) {
-  if (!density) return '';
+// ===== LIVE LOADING STATUS STRIP =====
+export function renderBusyBanner({ isBusy, busySubtext }) {
+  if (!isBusy) return '';
+  return `
+    <div class="busy-banner" role="status" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span>
+      <span class="busy-text">${esc(busySubtext || 'Running Gemini Helium...')}</span>
+    </div>
+  `;
+}
+
+// ===== DYNAMIC PROMPT QUALITY SCORE BAR =====
+export function renderScoreBar({ promptScore, density, rawTokens, isLiveHeuristic }) {
+  if (!promptScore) return '';
+  const shownTokens = promptScore.activeTokens || rawTokens;
   return `
     <div class="density-strip">
       <div class="density-top">
         <span class="density-label">
-          <span class="dot-${esc(density.status)}"></span>
-          <strong>${esc(density.label)}</strong>
+          <span class="dot-${esc(promptScore.status)}"></span>
+          <strong>Prompt Score: ${promptScore.score}/100</strong>
+          <span class="score-sub">· ${esc(density?.label || '')}</span>
         </span>
-        <span class="info-pill">
-          ${rawTokens}t · ${isLiveHeuristic ? '0t live' : 'Helium'}
+        <span class="info-pill" title="Estimated active tokens">
+          ${icon('tokens', 12, '#38d9f5')}
+          <span>${formatTokens(shownTokens)} tok · ${isLiveHeuristic ? '0 tok' : 'Helium'}</span>
         </span>
       </div>
       <div class="density-track" aria-hidden="true">
-        <div class="density-fill fill-${esc(density.status)}" style="width:${Math.max(8, Math.min(100, density.score))}%"></div>
+        <div class="density-fill fill-${esc(promptScore.status)}" style="width:${Math.max(4, promptScore.score)}%"></div>
       </div>
     </div>
   `;
 }
 
 // ===== PROMPT COMPOSER RENDERER =====
-export function renderComposer({ prompt, files, isBusy, copiedPrompt, canCompress }) {
+export function renderComposer({
+  prompt,
+  files,
+  isBusy,
+  copiedPrompt,
+  rephraseNote,
+  canUndoRephrase,
+}) {
   const presetChips = STARTER_PRESETS.map(
     (preset) => `
       <button type="button" class="chip-btn" data-action="apply-preset" data-preset-id="${esc(preset.id)}">
@@ -112,6 +133,19 @@ export function renderComposer({ prompt, files, isBusy, copiedPrompt, canCompres
     )
     .join('');
 
+  const rephraseBanner = rephraseNote
+    ? `
+      <div class="rephrase-callout">
+        <span>${esc(rephraseNote)}</span>
+        ${
+          canUndoRephrase
+            ? `<button type="button" class="elastic-btn compact-btn" data-action="undo-rephrase">${icon('undo', 12)}<span>Undo</span></button>`
+            : ''
+        }
+      </div>
+    `
+    : '';
+
   return `
     <section class="composer-box" aria-label="Prompt input">
       <div class="preset-row">${presetChips}</div>
@@ -119,25 +153,16 @@ export function renderComposer({ prompt, files, isBusy, copiedPrompt, canCompres
         id="prompt-textarea"
         class="prompt-input"
         rows="3"
-        placeholder="Type a prompt — blocks light up live at 0 tokens..."
+        placeholder="Type a prompt — Prompt Score & blocks update live at 0 tokens..."
       >${esc(prompt)}</textarea>
       <div class="files-strip">
         ${filePills}
         <button type="button" class="elastic-btn compact-btn" data-action="open-file-modal">
           ${icon('filePlus', 13)}
-          <span>File</span>
+          <span>Attach File</span>
         </button>
-        ${
-          canCompress
-            ? `
-              <button type="button" class="elastic-btn compact-btn primary" data-action="apply-compressed" title="Tighten wordy prompt into concise Green form">
-                ${icon('compress', 13)}
-                <span>Compress</span>
-              </button>
-            `
-            : ''
-        }
       </div>
+      ${rephraseBanner}
       <div class="composer-actions">
         <button
           type="button"
@@ -149,13 +174,24 @@ export function renderComposer({ prompt, files, isBusy, copiedPrompt, canCompres
         >
           ${copiedPrompt ? icon('check', 15, '#34eab0') : icon('copy', 15)}
         </button>
-        <button type="button" class="elastic-btn" data-action="deep-analyze" ${isBusy || !prompt.trim() ? 'disabled' : ''}>
-          ${icon('zap', 15)}
-          <span>${isBusy ? 'Checking...' : 'AI Check'}</span>
+        <button
+          type="button"
+          class="elastic-btn"
+          data-action="rephrase-prompt"
+          ${isBusy || !prompt.trim() ? 'disabled' : ''}
+          title="Say more with less using Gemini Helium"
+        >
+          ${icon('wand', 14)}
+          <span>Rephrase</span>
         </button>
-        <button type="button" class="elastic-btn primary" data-action="run-live-mind" ${isBusy || !prompt.trim() ? 'disabled' : ''}>
-          ${icon('brain', 15)}
-          <span>Live Mind</span>
+        <button
+          type="button"
+          class="elastic-btn primary"
+          data-action="deep-analyze"
+          ${isBusy || !prompt.trim() ? 'disabled' : ''}
+        >
+          ${icon('zap', 15)}
+          <span>AI Check</span>
         </button>
       </div>
     </section>

@@ -10,6 +10,7 @@ import {
   DEFAULT_MODEL,
   analyzePromptCircuit,
   executeCircuitRun,
+  rephrasePromptWithHelium,
   resolveApiKey,
 } from './geminiClient.mjs';
 import { createLruCache, createRateLimiter } from './rateLimit.mjs';
@@ -56,6 +57,16 @@ export function createServer() {
           });
         }
         return await handleAnalyze(req, res, responseCache);
+      }
+
+      if (pathname === '/api/rephrase' && req.method === 'POST') {
+        const limit = checkRateLimit(req, res);
+        if (!limit.allowed) {
+          return sendJson(res, 429, {
+            error: `Rate limit reached (${limit.maxRequests}/min). Retry in ${limit.retryAfterSec}s.`,
+          });
+        }
+        return await handleRephrase(req, res, responseCache);
       }
 
       if (pathname === '/api/run-diff' && req.method === 'POST') {
@@ -107,6 +118,28 @@ async function handleAnalyze(req, res, responseCache) {
   });
 
   const payload = { ...analysis, telemetry, cached: false };
+  responseCache.set(cacheKey, payload);
+  return sendJson(res, 200, payload);
+}
+
+async function handleRephrase(req, res, responseCache) {
+  const body = await readJsonBody(req);
+  const prompt = String(body?.prompt || '').trim();
+  const files = sanitizeFiles(body?.files);
+
+  if (!prompt) {
+    return sendJson(res, 400, { error: 'Enter a prompt to rephrase.' });
+  }
+
+  const { apiKey, source } = resolveApiKey(req);
+  const cacheKey = hashPayload({ route: 'rephrase', source, prompt, files });
+  const cached = responseCache.get(cacheKey);
+  if (cached) {
+    return sendJson(res, 200, { ...cached, cached: true });
+  }
+
+  const result = await rephrasePromptWithHelium({ prompt, files, apiKey });
+  const payload = { ...result, cached: false };
   responseCache.set(cacheKey, payload);
   return sendJson(res, 200, payload);
 }

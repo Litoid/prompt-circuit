@@ -1,16 +1,23 @@
-// made by alienGraphs | VisualPrompter controller managing 0-token pre-flight and Gemini Helium Live Mind
+// made by alienGraphs | VisualPrompter controller orchestrating Prompt Check, Rephrase, and Live Mind
 
-import { handleClickAction, syncLiveState } from './actions.js';
-import { analyzeCircuit, fetchHealth, runCircuitDiff } from './api.js';
+import { handleClickAction, recalcScoreOnly, syncLiveState } from './actions.js';
+import { analyzeCircuit, fetchHealth, rephrasePrompt, runCircuitDiff } from './api.js';
 import { renderVerticalCircuit } from './circuitView.js';
+import { createBusyController, loadSavedKey, saveKeyToDevice } from './deviceSession.js';
 import { renderDiffOutput } from './diffView.js';
 import { esc } from './escape.js';
-import { icon } from './icons.js';
+import { formatTokens, icon } from './icons.js';
 import { runLiveHeuristic } from './liveHeuristic.js';
 import { renderMindFlow } from './mindFlowView.js';
 import { renderFileModal, renderKeyModal } from './modals.js';
 import { STARTER_PRESETS } from './presets.js';
-import { renderComposer, renderDensityBar, renderMainTabs, renderTopBar } from './shellView.js';
+import {
+  renderBusyBanner,
+  renderComposer,
+  renderMainTabs,
+  renderScoreBar,
+  renderTopBar,
+} from './shellView.js';
 
 // ===== STATE INITIALIZATION =====
 const initialPreset = STARTER_PRESETS[2];
@@ -19,15 +26,17 @@ const initialLive = runLiveHeuristic(initialPreset.prompt, initialPreset.files);
 const state = {
   runtimeMode: 'simulation',
   thinkingLevel: 'low',
-  byokKey: '',
+  byokKey: loadSavedKey(),
+  rememberKey: true,
   mainTab: 'preflight',
   prompt: initialPreset.prompt,
+  previousPrompt: '',
+  rephraseNote: '',
   files: initialPreset.files.map((f) => ({ ...f })),
   nodes: initialLive.nodes,
   density: initialLive.density,
+  promptScore: initialLive.promptScore,
   rawTokens: initialLive.rawTokens,
-  canCompress: initialLive.canCompress,
-  refinedPrompt: initialLive.compressedPrompt || '',
   isLiveHeuristic: true,
   expandedId: null,
   baselineCode: '',
@@ -39,6 +48,7 @@ const state = {
   showDiff: false,
   outputTab: 'diff',
   isBusy: false,
+  busySubtext: '',
   errorMsg: '',
   modal: null,
   copiedPrompt: false,
@@ -47,6 +57,7 @@ const state = {
 
 let playbackTimer = null;
 const rootEl = document.getElementById('app');
+const busy = createBusyController(state, render);
 
 // ===== RENDER SHELL =====
 function render() {
@@ -65,17 +76,14 @@ function render() {
     state.modal === 'file'
       ? renderFileModal()
       : state.modal === 'key'
-        ? renderKeyModal(state.byokKey)
+        ? renderKeyModal({ currentKey: state.byokKey, rememberKey: state.rememberKey })
         : '';
 
   rootEl.innerHTML = `
-    ${renderTopBar({
-      runtimeMode: state.runtimeMode,
-      byokKey: state.byokKey,
-      thinkingLevel: state.thinkingLevel,
-    })}
+    ${renderTopBar({ runtimeMode: state.runtimeMode, byokKey: state.byokKey, thinkingLevel: state.thinkingLevel })}
     ${errorBanner}
     ${renderMainTabs(state.mainTab)}
+    ${renderBusyBanner({ isBusy: state.isBusy, busySubtext: state.busySubtext })}
 
     <main class="workspace-grid">
       <div class="panel-card ${state.mainTab === 'mind' ? 'mobile-hidden' : ''}">
@@ -84,10 +92,12 @@ function render() {
           files: state.files,
           isBusy: state.isBusy,
           copiedPrompt: state.copiedPrompt,
-          canCompress: state.canCompress,
+          rephraseNote: state.rephraseNote,
+          canUndoRephrase: Boolean(state.previousPrompt),
         })}
         <div id="live-density-slot">
-          ${renderDensityBar({
+          ${renderScoreBar({
+            promptScore: state.promptScore,
             density: state.density,
             rawTokens: state.rawTokens,
             isLiveHeuristic: state.isLiveHeuristic,
@@ -115,7 +125,7 @@ function render() {
           state.showDiff && state.runResult
             ? renderDiffOutput({
                 runResult: state.runResult,
-                refinedPrompt: state.refinedPrompt,
+                refinedPrompt: state.prompt,
                 activeTab: state.outputTab,
                 copiedOutput: state.copiedOutput,
               })
@@ -129,24 +139,12 @@ function render() {
 }
 
 function updateLiveSlotsOnly() {
-  const prevCompress = state.canCompress;
   syncLiveState(state);
-  if (prevCompress !== state.canCompress) {
-    const active = document.getElementById('prompt-textarea');
-    const pos = active ? active.selectionStart : null;
-    render();
-    const next = document.getElementById('prompt-textarea');
-    if (next && pos !== null) {
-      next.focus();
-      next.setSelectionRange(pos, pos);
-    }
-    return;
-  }
-
   const densitySlot = document.getElementById('live-density-slot');
   const circuitSlot = document.getElementById('live-circuit-slot');
   if (densitySlot) {
-    densitySlot.innerHTML = renderDensityBar({
+    densitySlot.innerHTML = renderScoreBar({
+      promptScore: state.promptScore,
       density: state.density,
       rawTokens: state.rawTokens,
       isLiveHeuristic: true,
@@ -207,28 +205,53 @@ async function syncHealth() {
 
 async function runDeepAnalyze() {
   if (!state.prompt.trim()) return;
-  state.isBusy = true;
   state.errorMsg = '';
-  render();
+  busy.start([
+    'Counting exact prompt & file tokens…',
+    'Inspecting 5 prompt blocks with Gemini Helium…',
+    'Detecting unused files, bloat & fixes…',
+  ]);
   try {
-    const analyzed = await analyzeCircuit({
-      prompt: state.prompt.trim(),
-      files: state.files,
-      targetApp: 'gemini',
-      byokKey: state.byokKey,
-    });
+    const analyzed = await analyzeCircuit({ prompt: state.prompt.trim(), files: state.files, byokKey: state.byokKey });
     state.runtimeMode = analyzed.runtimeMode;
     state.thinkingLevel = analyzed.thinkingLevel || 'low';
     state.nodes = analyzed.nodes;
     state.density = analyzed.density || state.density;
     state.rawTokens = analyzed.rawPromptTokens || state.rawTokens;
-    state.canCompress = Boolean(analyzed.canCompress);
-    state.refinedPrompt = analyzed.canCompress ? analyzed.refinedPrompt : '';
     state.isLiveHeuristic = false;
+    recalcScoreOnly(state);
   } catch (err) {
     state.errorMsg = err instanceof Error ? err.message : 'Unable to run AI check.';
   } finally {
-    state.isBusy = false;
+    busy.stop();
+    render();
+  }
+}
+
+async function runRephrase() {
+  if (!state.prompt.trim()) return;
+  state.errorMsg = '';
+  busy.start([
+    'Sending to Gemini Helium (minimal thinking)…',
+    'Trimming filler while keeping core essence…',
+    'Measuring token savings…',
+  ]);
+  try {
+    const res = await rephrasePrompt({ prompt: state.prompt.trim(), files: state.files, byokKey: state.byokKey });
+    state.runtimeMode = res.runtimeMode;
+    state.thinkingLevel = res.thinkingLevel || 'minimal';
+    if (res.rephrasedPrompt && res.rephrasedPrompt !== state.prompt.trim()) {
+      state.previousPrompt = state.prompt;
+      state.prompt = res.rephrasedPrompt;
+      state.rephraseNote = `Rephrased: ${formatTokens(res.beforeTokens)} -> ${formatTokens(res.afterTokens)} tok (-${res.savedPercent}%) · ${res.summary}`;
+      syncLiveState(state);
+    } else {
+      state.rephraseNote = res.summary || 'Already concise — zero filler removed.';
+    }
+  } catch (err) {
+    state.errorMsg = err instanceof Error ? err.message : 'Unable to rephrase prompt.';
+  } finally {
+    busy.stop();
     render();
   }
 }
@@ -236,18 +259,20 @@ async function runDeepAnalyze() {
 async function runLiveMind(overrideNodes) {
   if (!state.prompt.trim()) return;
   const activeNodes = overrideNodes || state.nodes;
-  state.isBusy = true;
   state.errorMsg = '';
   state.mainTab = 'mind';
   stopPlayback();
-  render();
+  busy.start([
+    'Launching Gemini Helium Live Mind…',
+    'Tracing decision branches & guardrails…',
+    'Compiling visual flow & code diff…',
+  ]);
 
   try {
     const executed = await runCircuitDiff({
       prompt: state.prompt.trim(),
       files: state.files,
       nodes: activeNodes,
-      targetApp: 'gemini',
       baselineCode: state.baselineCode,
       baselineTokens: state.baselineTokens,
       byokKey: state.byokKey,
@@ -259,13 +284,13 @@ async function runLiveMind(overrideNodes) {
       state.baselineTokens = executed.telemetry.totalTokens;
     }
     state.runResult = executed;
-    state.isBusy = false;
+    busy.stop();
     startPlayback(true);
     return;
   } catch (err) {
     state.errorMsg = err instanceof Error ? err.message : 'Unable to run Live Mind.';
   } finally {
-    state.isBusy = false;
+    busy.stop();
     render();
   }
 }
@@ -290,6 +315,7 @@ rootEl.addEventListener('input', (event) => {
   const target = event.target;
   if (target.id === 'prompt-textarea') {
     state.prompt = target.value;
+    state.rephraseNote = '';
     updateLiveSlotsOnly();
     return;
   }
@@ -308,7 +334,12 @@ rootEl.addEventListener('click', (event) => {
     state,
     render,
     syncHealth,
+    clearStoredKey: () => {
+      state.byokKey = '';
+      saveKeyToDevice('', false);
+    },
     runDeepAnalyze,
+    runRephrase,
     runLiveMind,
     startPlayback,
     stopPlayback,
@@ -332,7 +363,11 @@ rootEl.addEventListener('submit', (event) => {
   } else if (form.id === 'session-key-form') {
     event.preventDefault();
     const data = new FormData(form);
-    state.byokKey = String(data.get('apiKey') || '').trim();
+    const nextKey = String(data.get('apiKey') || '').trim();
+    const remember = Boolean(data.get('remember'));
+    state.byokKey = nextKey;
+    state.rememberKey = remember;
+    saveKeyToDevice(nextKey, remember);
     state.modal = null;
     void syncHealth();
   }

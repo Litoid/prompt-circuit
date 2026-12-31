@@ -1,11 +1,18 @@
-// made by alienGraphs | Native Node 22 Gemini Helium REST client with adaptive LOW/MEDIUM thinking
+// made by alienGraphs | Native Node 22 Gemini Helium REST client with adaptive MINIMAL/LOW/MEDIUM thinking
 
 import { estimateTextTokens } from './diffEngine.mjs';
 import {
+  ANALYZE_SCHEMA,
+  EXECUTE_SCHEMA,
+  REPHRASE_SCHEMA,
+  normalizeMindFlow,
+  normalizeNodes,
+} from './geminiSchemas.mjs';
+import {
   buildSimulationAnalysis,
   buildSimulationExecution,
+  buildSimulationRephrase,
   compilePromptFromCircuit,
-  compressPromptText,
   evaluateSignalDensity,
 } from './simulationFallback.mjs';
 
@@ -13,71 +20,15 @@ export const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-helium';
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const REQUEST_TIMEOUT_MS = 45_000;
 
-// ===== STRUCTURED SCHEMAS =====
-const ANALYZE_SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    refinedPrompt: { type: 'STRING' },
-    optimizationNote: { type: 'STRING' },
-    nodes: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          id: { type: 'STRING' },
-          stage: { type: 'STRING' },
-          title: { type: 'STRING' },
-          summary: { type: 'STRING' },
-          detail: { type: 'STRING' },
-          health: { type: 'STRING' },
-          suggestion: { type: 'STRING' },
-          tokenWeight: { type: 'INTEGER' },
-        },
-        required: ['id', 'stage', 'title', 'summary', 'detail', 'health', 'suggestion', 'tokenWeight'],
-      },
-    },
-  },
-  required: ['refinedPrompt', 'optimizationNote', 'nodes'],
-};
-
-const EXECUTE_SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    language: { type: 'STRING' },
-    filename: { type: 'STRING' },
-    code: { type: 'STRING' },
-    compiledPrompt: { type: 'STRING' },
-    impactSummary: { type: 'STRING' },
-    mindFlow: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          id: { type: 'STRING' },
-          kind: { type: 'STRING' },
-          label: { type: 'STRING' },
-          status: { type: 'STRING' },
-          tokens: { type: 'INTEGER' },
-          thought: { type: 'STRING' },
-          pruned: { type: 'BOOLEAN' },
-        },
-        required: ['id', 'kind', 'label', 'status', 'tokens', 'thought', 'pruned'],
-      },
-    },
-  },
-  required: ['language', 'filename', 'code', 'compiledPrompt', 'impactSummary', 'mindFlow'],
-};
-
-// ===== ADAPTIVE THINKING LEVEL (LOW / MEDIUM) =====
+// ===== ADAPTIVE THINKING LEVEL (MINIMAL / LOW / MEDIUM) =====
 export function chooseAdaptiveThinkingLevel({ mode, prompt = '', files = [], nodes = [] }) {
+  if (mode === 'rephrase') return 'MINIMAL';
   const wordCount = prompt.trim().split(/\s+/).filter(Boolean).length;
   const activeCount = nodes.filter((n) => n.enabled).length;
 
-  // Pre-flight analysis uses LOW unless prompt is very dense/multi-file
   if (mode === 'analyze') {
     return files.length >= 2 || wordCount > 110 ? 'MEDIUM' : 'LOW';
   }
-  // Live Mind scales adaptively: LOW for fast simple prompts, MEDIUM for richer/multi-file code reasoning
   return files.length >= 1 || wordCount >= 35 || activeCount >= 4 ? 'MEDIUM' : 'LOW';
 }
 
@@ -107,9 +58,10 @@ async function callHeliumJson({
   includeThoughts = false,
 }) {
   const url = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`;
-  const levelUpper = String(thinkingLevel || 'LOW').toUpperCase() === 'MEDIUM' ? 'MEDIUM' : 'LOW';
+  const upper = String(thinkingLevel || 'LOW').toUpperCase();
+  const safeLevel = ['MINIMAL', 'LOW', 'MEDIUM'].includes(upper) ? upper : 'LOW';
 
-  const thinkingConfig = { thinkingLevel: levelUpper };
+  const thinkingConfig = { thinkingLevel: safeLevel };
   if (includeThoughts) thinkingConfig.includeThoughts = true;
 
   const controller = new AbortController();
@@ -118,10 +70,7 @@ async function callHeliumJson({
   try {
     const res = await fetch(url, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemInstruction }] },
         contents: [{ role: 'user', parts: [{ text: userText }] }],
@@ -136,8 +85,7 @@ async function callHeliumJson({
 
     const payload = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const errText = payload?.error?.message || `Gemini API returned HTTP ${res.status}`;
-      throw new Error(errText);
+      throw new Error(payload?.error?.message || `Gemini API returned HTTP ${res.status}`);
     }
 
     const parts = payload?.candidates?.[0]?.content?.parts || [];
@@ -149,13 +97,7 @@ async function callHeliumJson({
       .trim();
 
     if (!answerText) throw new Error('Gemini Helium returned an empty structured response.');
-
-    return {
-      parsed: JSON.parse(answerText),
-      thoughts: thoughtParts,
-      usage: payload?.usageMetadata || {},
-      rawText: answerText,
-    };
+    return { parsed: JSON.parse(answerText), thoughts: thoughtParts, usage: payload?.usageMetadata || {}, rawText: answerText };
   } finally {
     clearTimeout(timer);
   }
@@ -166,13 +108,8 @@ async function countGeminiTokens({ apiKey, model, userText }) {
     const url = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:countTokens`;
     const res = await fetch(url, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: userText }] }],
-      }),
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: userText }] }] }),
     });
     if (!res.ok) return estimateTextTokens(userText);
     const data = await res.json();
@@ -188,59 +125,80 @@ export async function analyzePromptCircuit({ prompt, files = [], apiKey }) {
   const thinkingLevel = chooseAdaptiveThinkingLevel({ mode: 'analyze', prompt, files });
 
   if (!apiKey) {
-    return buildSimulationAnalysis({
-      prompt,
-      files,
-      defaultModel: DEFAULT_MODEL,
-      thinkingLevel: thinkingLevel.toLowerCase(),
-    });
+    return buildSimulationAnalysis({ prompt, files, defaultModel: DEFAULT_MODEL, thinkingLevel: thinkingLevel.toLowerCase() });
   }
 
-  const userPayload = [
-    `User prompt:\n${prompt}`,
-    `Attached files:\n${buildFilesContext(files)}`,
-  ].join('\n\n');
-
+  const userPayload = [`User prompt:\n${prompt}`, `Attached files:\n${buildFilesContext(files)}`].join('\n\n');
   const systemInstruction = [
     'You are VisualPrompter, a concise prompt completeness analyzer.',
-    'Decompose the prompt into EXACTLY 5 vertical blocks in order: intent, context, constraints, tools, output.',
-    'Use this 4-color health scale: "green" (present & clear), "gray" (missing), "yellow" (ambiguous/verbose), "red" (severely vague 2-4 words OR bloated/contradictory).',
-    'Keep title <= 2 words and summary <= 6 words.',
-    'For refinedPrompt: ONLY tighten/shorten the prompt into 1-2 crisp sentences (strictly fewer words than the user prompt, never adding section headers like INTENT: or CONTEXT:). If already concise, return the original prompt unchanged.',
+    'Decompose the prompt into EXACTLY 5 blocks in order: intent, context, constraints, tools, output.',
+    'Health scale: "green" (present & clear), "gray" (missing), "yellow" (ambiguous/unrelated file), "red" (severely vague 2-4 words OR bloated).',
+    'Keep title <= 2 words and summary <= 7 words.',
+    'For every block return an executable fix:',
+    '- fixType="remove_file" and fixText="<exact filename>" if an attached file is irrelevant/unused.',
+    '- fixType="rephrase" and fixText="" if the goal is wordy/bloated.',
+    '- fixType="append_clause" and fixText="<a concrete 6-14 word clause to append directly to the prompt>" (NEVER write meta-advice in fixText; write actual prompt text!).',
   ].join(' ');
 
   const [rawPromptTokens, gen] = await Promise.all([
     countGeminiTokens({ apiKey, model: DEFAULT_MODEL, userText: userPayload }),
-    callHeliumJson({
-      apiKey,
-      model: DEFAULT_MODEL,
-      systemInstruction,
-      userText: userPayload,
-      schema: ANALYZE_SCHEMA,
-      thinkingLevel,
-      includeThoughts: false,
-    }),
+    callHeliumJson({ apiKey, model: DEFAULT_MODEL, systemInstruction, userText: userPayload, schema: ANALYZE_SCHEMA, thinkingLevel }),
   ]);
-
-  const nodes = normalizeNodes(gen.parsed.nodes);
-  const aiRefined = String(gen.parsed.refinedPrompt || '').trim();
-  const safeCompressed = enforceStrictShortening(prompt, aiRefined);
-  const canCompress = safeCompressed !== prompt.trim() && density.status !== 'green';
 
   return {
     runtimeMode: 'live',
     model: DEFAULT_MODEL,
     thinkingLevel: thinkingLevel.toLowerCase(),
-    refinedPrompt: canCompress ? safeCompressed : prompt.trim(),
-    canCompress,
     optimizationNote: gen.parsed.optimizationNote || 'Analyzed with Gemini Helium.',
     density,
-    nodes,
+    nodes: normalizeNodes(gen.parsed.nodes, files),
     rawPromptTokens,
     usage: {
       inputTokens: gen.usage.promptTokenCount || rawPromptTokens,
       outputTokens: gen.usage.candidatesTokenCount || estimateTextTokens(gen.rawText),
     },
+  };
+}
+
+// ===== LIVE GEMINI HELIUM REPHRASE (SAY MORE WITH LESS @ MINIMAL THINKING) =====
+export async function rephrasePromptWithHelium({ prompt, files = [], apiKey }) {
+  if (!apiKey) {
+    return buildSimulationRephrase({ prompt, defaultModel: DEFAULT_MODEL });
+  }
+
+  const userText = [
+    `Original prompt:\n${prompt}`,
+    files.length ? `Attached filenames: ${files.map((f) => f.name).join(', ')}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  const systemInstruction = [
+    'Rephrase the user prompt to say MORE with LESS: preserve 100% of core requirements, intent, constraints, and key details while removing filler and redundancy.',
+    'Do NOT add section headers like INTENT: or CONTEXT:. Output natural, razor-sharp prompt prose strictly shorter in tokens than the original.',
+    'In summary, give a 6-10 word explanation of what bloat was removed.',
+  ].join(' ');
+
+  const [beforeTokens, gen] = await Promise.all([
+    countGeminiTokens({ apiKey, model: DEFAULT_MODEL, userText: prompt }),
+    callHeliumJson({ apiKey, model: DEFAULT_MODEL, systemInstruction, userText, schema: REPHRASE_SCHEMA, thinkingLevel: 'MINIMAL' }),
+  ]);
+
+  const candidate = String(gen.parsed.rephrasedPrompt || '').trim() || prompt;
+  const afterTokens = await countGeminiTokens({ apiKey, model: DEFAULT_MODEL, userText: candidate });
+  const savedTokens = Math.max(0, beforeTokens - afterTokens);
+  const savedPercent = beforeTokens > 0 ? Math.round((savedTokens / beforeTokens) * 100) : 0;
+
+  return {
+    runtimeMode: 'live',
+    model: DEFAULT_MODEL,
+    thinkingLevel: 'minimal',
+    rephrasedPrompt: candidate,
+    beforeTokens,
+    afterTokens,
+    savedTokens,
+    savedPercent,
+    summary: gen.parsed.summary || `Preserved essence while cutting ${savedPercent}% tokens.`,
   };
 }
 
@@ -252,14 +210,7 @@ export async function executeCircuitRun({ prompt, files = [], nodes = [], apiKey
   const thinkingLevel = chooseAdaptiveThinkingLevel({ mode: 'execute', prompt, files, nodes });
 
   if (!apiKey) {
-    return buildSimulationExecution({
-      prompt,
-      files,
-      nodes,
-      compiledPrompt,
-      defaultModel: DEFAULT_MODEL,
-      thinkingLevel: thinkingLevel.toLowerCase(),
-    });
+    return buildSimulationExecution({ prompt, files, nodes, compiledPrompt, defaultModel: DEFAULT_MODEL, thinkingLevel: thinkingLevel.toLowerCase() });
   }
 
   const executionInput = [
@@ -290,8 +241,7 @@ export async function executeCircuitRun({ prompt, files = [], nodes = [], apiKey
   });
 
   const mindFlow = normalizeMindFlow(gen.parsed.mindFlow, gen.thoughts);
-  const thoughtTokenCount =
-    Number(gen.usage.thoughtsTokenCount) || mindFlow.reduce((sum, s) => sum + s.tokens, 0);
+  const thoughtTokenCount = Number(gen.usage.thoughtsTokenCount) || mindFlow.reduce((sum, s) => sum + s.tokens, 0);
 
   return {
     runtimeMode: 'live',
@@ -309,85 +259,4 @@ export async function executeCircuitRun({ prompt, files = [], nodes = [], apiKey
       outputTokens: gen.usage.candidatesTokenCount || estimateTextTokens(gen.parsed.code || ''),
     },
   };
-}
-
-// ===== NORMALIZERS =====
-function enforceStrictShortening(originalPrompt, candidate) {
-  const orig = String(originalPrompt || '').trim();
-  const cand = String(candidate || '').trim();
-  if (!cand) return compressPromptText(orig);
-  const origWords = orig.split(/\s+/).filter(Boolean).length;
-  const candWords = cand.split(/\s+/).filter(Boolean).length;
-  if (candWords < origWords && evaluateSignalDensity(cand).status === 'green') {
-    return cand;
-  }
-  return compressPromptText(orig);
-}
-
-function normalizeHealth(value) {
-  const v = String(value || '').toLowerCase();
-  if (['green', 'yellow', 'red', 'gray'].includes(v)) return v;
-  if (v === 'strong') return 'green';
-  if (v === 'weak') return 'yellow';
-  if (v === 'missing') return 'gray';
-  return 'yellow';
-}
-
-function normalizeNodes(rawNodes = []) {
-  const order = ['intent', 'context', 'constraints', 'tools', 'output'];
-  const byStage = new Map();
-  for (const item of rawNodes) {
-    const stage = String(item.stage || '').toLowerCase();
-    if (order.includes(stage) && !byStage.has(stage)) {
-      const health = normalizeHealth(item.health);
-      byStage.set(stage, {
-        id: item.id || `node-${stage}`,
-        stage,
-        title: item.title || stage,
-        summary: item.summary || '',
-        detail: item.detail || '',
-        health,
-        suggestion: item.suggestion || '',
-        tokenWeight: Math.max(0, Number(item.tokenWeight) || 16),
-        enabled: health !== 'gray',
-      });
-    }
-  }
-  return order.map(
-    (stage) =>
-      byStage.get(stage) || {
-        id: `node-${stage}`,
-        stage,
-        title: stage.toUpperCase(),
-        summary: `Missing ${stage}`,
-        detail: '',
-        health: 'gray',
-        suggestion: `Add ${stage} details.`,
-        tokenWeight: 0,
-        enabled: false,
-      }
-  );
-}
-
-function normalizeMindFlow(rawSteps = [], rawThoughts = []) {
-  if (Array.isArray(rawSteps) && rawSteps.length > 0) {
-    return rawSteps.slice(0, 7).map((s, idx) => ({
-      id: s.id || `m-${idx + 1}`,
-      kind: ['intent', 'context', 'branch', 'guard', 'output'].includes(s.kind) ? s.kind : 'intent',
-      label: String(s.label || `Step ${idx + 1}`).slice(0, 28),
-      status: normalizeHealth(s.status),
-      tokens: Math.max(6, Number(s.tokens) || 22),
-      thought: String(s.thought || rawThoughts[idx] || '').slice(0, 160),
-      pruned: Boolean(s.pruned),
-    }));
-  }
-  return rawThoughts.slice(0, 5).map((text, idx) => ({
-    id: `m-${idx + 1}`,
-    kind: idx === 0 ? 'intent' : 'branch',
-    label: `Thought ${idx + 1}`,
-    status: 'green',
-    tokens: estimateTextTokens(text),
-    thought: text.slice(0, 160),
-    pruned: false,
-  }));
 }

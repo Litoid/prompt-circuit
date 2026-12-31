@@ -321,12 +321,7 @@
   text-overflow: ellipsis;
 }
 
-.tok-pill {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--info-cyan);
-  flex-shrink: 0;
-}
+
 
 .power-toggle {
   width: 28px;
@@ -359,6 +354,13 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.node-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .node-drawer-note {
