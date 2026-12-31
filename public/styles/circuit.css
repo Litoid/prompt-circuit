@@ -1,10 +1,10 @@
-/* made by alienGraphs | Compact composer, signal density bar, and 4-color vertical circuit cards */
+/* made by alienGraphs | Compact composer, fixed hairline SVG wires, and sleek Tab 2-style Tab 1 nodes */
 
 /* ===== COMPOSER ===== */
 .composer-box {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   width: 100%;
   min-width: 0;
 }
@@ -33,11 +33,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
-  transition: transform 200ms var(--spring), border-color 140ms ease, color 140ms ease;
+  transition: transform 180ms var(--spring), border-color 140ms ease, color 140ms ease;
 }
 
 .chip-btn:hover {
-  border-color: var(--c-cyan);
+  border-color: var(--act-mint-border);
   color: var(--ink-primary);
 }
 
@@ -47,8 +47,8 @@
 
 .prompt-input {
   width: 100%;
-  min-height: 70px;
-  max-height: 150px;
+  min-height: 66px;
+  max-height: 140px;
   background: var(--bg-input);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -60,7 +60,7 @@
 }
 
 .prompt-input:focus {
-  border-color: var(--c-cyan);
+  border-color: var(--act-mint);
 }
 
 .files-strip {
@@ -76,20 +76,20 @@
   align-items: center;
   gap: 5px;
   max-width: 100%;
-  background: rgba(56, 189, 248, 0.1);
-  border: 1px solid rgba(56, 189, 248, 0.3);
+  background: var(--info-cyan-bg);
+  border: 1px solid var(--info-cyan-border);
   border-radius: 7px;
   padding: 3px 7px;
   font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: #bae6fd;
+  font-size: 11px;
+  color: #bcefff;
 }
 
 .file-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 150px;
+  max-width: 140px;
 }
 
 .file-pill button {
@@ -99,7 +99,7 @@
   display: grid;
   place-items: center;
   cursor: pointer;
-  color: #93c5fd;
+  color: var(--info-cyan);
 }
 
 .composer-actions {
@@ -112,7 +112,7 @@
 /* ===== SIGNAL DENSITY BAR ===== */
 .density-strip {
   border-radius: var(--radius-sm);
-  padding: 7px 9px;
+  padding: 6px 8px;
   background: var(--bg-input);
   border: 1px solid var(--border-subtle);
   display: flex;
@@ -125,7 +125,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .density-label {
@@ -138,25 +138,18 @@
   white-space: nowrap;
 }
 
-.density-meta {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ink-muted);
-  flex-shrink: 0;
-}
-
 .density-track {
-  height: 5px;
+  height: 4px;
   width: 100%;
   border-radius: 999px;
-  background: #1b2436;
+  background: #172730;
   overflow: hidden;
 }
 
 .density-fill {
   height: 100%;
   border-radius: 999px;
-  transition: width 240ms ease, background-color 200ms ease;
+  transition: width 220ms ease, background-color 180ms ease;
 }
 
 .fill-green { background: var(--c-green); }
@@ -164,13 +157,13 @@
 .fill-red { background: var(--c-red); }
 .fill-gray { background: var(--c-gray); }
 
-/* ===== COLOR LEGEND & CIRCUIT STACK ===== */
+/* ===== COLOR LEGEND & FIXED HAIRLINE WIRES ===== */
 .color-legend {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 0 2px;
+  padding: 0 4px;
   font-size: 11px;
   color: var(--ink-secondary);
 }
@@ -184,170 +177,193 @@
 .circuit-stack {
   display: flex;
   flex-direction: column;
+  align-items: center;
   width: 100%;
   min-width: 0;
+  padding: 8px 6px;
+  border-radius: var(--radius-md);
+  background: radial-gradient(circle at 50% 0%, rgba(56, 217, 245, 0.06), transparent 65%), #060d11;
+  border: 1px solid var(--border-subtle);
 }
 
 .circuit-item {
   width: 100%;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .wire-segment {
-  height: 16px;
+  height: 14px;
+  width: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
 }
 
+.wire-svg {
+  width: 24px;
+  height: 14px;
+  display: block;
+  flex-shrink: 0;
+}
+
 .wire-active {
-  stroke-width: 2.2;
-  stroke-dasharray: 5 5;
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
   animation: signalFlow 0.85s linear infinite;
 }
 
 .wire-green { stroke: var(--c-green); }
+.wire-cyan { stroke: var(--info-cyan); }
 .wire-yellow { stroke: var(--c-yellow); }
 .wire-red { stroke: var(--c-red); }
 .wire-gray, .wire-bypassed {
   stroke: var(--c-gray);
-  stroke-width: 1.8;
+  stroke-width: 1.6;
   stroke-dasharray: 3 4;
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
-.wire-dot-green { fill: var(--c-green); }
-.wire-dot-yellow { fill: var(--c-yellow); }
-.wire-dot-red { fill: var(--c-red); }
-.wire-dot-gray { fill: var(--c-gray); }
-
 @keyframes signalFlow {
-  from { stroke-dashoffset: 20; }
+  from { stroke-dashoffset: 16; }
   to { stroke-dashoffset: 0; }
 }
 
-/* ===== 4-COLOR CIRCUIT CARDS ===== */
+/* ===== SLEEK SINGLE-ROW NODES (NO LEFT COLORED BORDER) ===== */
 .circuit-node {
   width: 100%;
   min-width: 0;
-  border-radius: var(--radius-md);
+  border-radius: 10px;
   border: 1px solid var(--border-subtle);
-  border-left-width: 4px;
   background: var(--bg-elevated);
-  padding: 8px 9px;
-  transition: border-color 180ms ease, opacity 180ms ease, background-color 180ms ease;
+  padding: 6px 8px;
+  transition: border-color 160ms ease, opacity 160ms ease, box-shadow 160ms ease;
 }
 
-.circuit-node.state-green { border-color: rgba(34, 197, 94, 0.4); border-left-color: var(--c-green); }
-.circuit-node.state-yellow { border-color: rgba(234, 179, 8, 0.42); border-left-color: var(--c-yellow); }
-.circuit-node.state-red { border-color: rgba(239, 68, 68, 0.48); border-left-color: var(--c-red); }
+.circuit-node.state-green { border-color: rgba(52, 234, 176, 0.34); }
+.circuit-node.state-yellow { border-color: rgba(245, 194, 73, 0.36); }
+.circuit-node.state-red { border-color: rgba(248, 106, 106, 0.42); }
 .circuit-node.state-gray {
-  border-color: rgba(100, 116, 139, 0.4);
-  border-left-color: var(--c-gray);
   border-style: dashed;
-  border-left-style: solid;
-  background: rgba(12, 17, 28, 0.78);
+  border-color: rgba(123, 144, 157, 0.38);
+  background: rgba(11, 20, 25, 0.78);
+}
+
+.circuit-node.expanded {
+  box-shadow: 0 0 0 1px var(--info-cyan-border);
 }
 
 .circuit-node.bypassed {
-  opacity: 0.62;
+  opacity: 0.56;
 }
 
 .node-header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   width: 100%;
   min-width: 0;
 }
 
 .node-icon-box {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
 
-.icon-green { background: rgba(34, 197, 94, 0.16); color: var(--c-green); }
-.icon-yellow { background: rgba(234, 179, 8, 0.16); color: var(--c-yellow); }
-.icon-red { background: rgba(239, 68, 68, 0.18); color: var(--c-red); }
-.icon-gray { background: rgba(100, 116, 139, 0.18); color: #94a3b8; }
+.icon-green { background: rgba(52, 234, 176, 0.14); color: var(--c-green); }
+.icon-yellow { background: rgba(245, 194, 73, 0.15); color: var(--c-yellow); }
+.icon-red { background: rgba(248, 106, 106, 0.16); color: var(--c-red); }
+.icon-gray { background: rgba(123, 144, 157, 0.16); color: #9db0bc; }
 
 .node-meta {
   flex: 1;
   min-width: 0;
-  cursor: pointer;
-}
-
-.node-title-row {
   display: flex;
   align-items: center;
   gap: 6px;
+  cursor: pointer;
 }
 
 .node-title {
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--ink-primary);
+  flex-shrink: 0;
 }
 
 .health-pill {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   text-transform: uppercase;
   padding: 1px 6px;
   border-radius: 999px;
+  flex-shrink: 0;
 }
 
-.pill-green { background: rgba(34, 197, 94, 0.18); color: #86efac; }
-.pill-yellow { background: rgba(234, 179, 8, 0.2); color: #fde047; }
-.pill-red { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
-.pill-gray { background: rgba(100, 116, 139, 0.24); color: #cbd5e1; }
+.pill-green { background: rgba(52, 234, 176, 0.15); color: var(--c-green); }
+.pill-yellow { background: rgba(245, 194, 73, 0.18); color: #fde68a; }
+.pill-red { background: rgba(248, 106, 106, 0.18); color: #fca5a5; }
+.pill-gray { background: rgba(123, 144, 157, 0.2); color: #cbd5e1; }
 
-.tok-pill {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ink-muted);
-  margin-left: auto;
-}
-
-.node-summary {
-  margin: 2px 0 0;
-  font-size: 12px;
+.node-hint {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
   color: var(--ink-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.tok-pill {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--info-cyan);
+  flex-shrink: 0;
+}
+
 .power-toggle {
-  width: 34px;
-  height: 32px;
-  border-radius: 8px;
-  border: 1px solid var(--border-strong);
+  width: 28px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
   background: var(--bg-input);
   color: var(--ink-muted);
   display: grid;
   place-items: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: transform 200ms var(--spring);
+  transition: transform 180ms var(--spring), border-color 140ms ease, color 140ms ease;
 }
 
-.power-toggle.toggle-green { border-color: rgba(34, 197, 94, 0.5); background: rgba(34, 197, 94, 0.16); color: var(--c-green); }
-.power-toggle.toggle-yellow { border-color: rgba(234, 179, 8, 0.5); background: rgba(234, 179, 8, 0.16); color: var(--c-yellow); }
-.power-toggle.toggle-red { border-color: rgba(239, 68, 68, 0.55); background: rgba(239, 68, 68, 0.16); color: var(--c-red); }
-.power-toggle:active { transform: scale(0.88); }
+.power-toggle.on {
+  border-color: var(--act-mint-border);
+  background: var(--act-mint-bg);
+  color: var(--act-mint);
+}
+
+.power-toggle:active {
+  transform: scale(0.86);
+}
 
 .node-drawer {
-  margin-top: 8px;
-  padding-top: 8px;
+  margin-top: 7px;
+  padding-top: 7px;
   border-top: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.node-drawer-note {
+  font-size: 11.5px;
+  color: var(--info-cyan);
 }
 
 .suggestion-row {
@@ -355,10 +371,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  background: rgba(234, 179, 8, 0.1);
-  border: 1px solid rgba(234, 179, 8, 0.3);
+  background: var(--info-cyan-bg);
+  border: 1px solid var(--info-cyan-border);
   border-radius: 7px;
-  padding: 6px 8px;
+  padding: 5px 8px;
   font-size: 11.5px;
-  color: #fef08a;
+  color: #bcefff;
 }

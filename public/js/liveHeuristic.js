@@ -1,18 +1,47 @@
-// made by alienGraphs | Zero-token client-side live prompt completeness and density analyzer
+// made by alienGraphs | Zero-token live prompt completeness, density, and strict compression engine
 
-// ===== TOKEN & DENSITY ESTIMATOR =====
+const FILLER_REGEX =
+  /\b(okay|so yeah|actually|basically|really|just|kind of|sort of|you know|like|very|pretty much|literally|stuff|things|maybe|um|uh)\b/gi;
+
+// ===== TOKEN & COMPRESSION HELPERS =====
 export function estimateTokens(text = '') {
   const clean = String(text || '').trim();
   return clean ? Math.max(1, Math.ceil(clean.length / 4)) : 0;
 }
 
+export function compressPromptLocally(prompt = '') {
+  const original = String(prompt || '').trim();
+  if (!original) return '';
+
+  let tightened = original
+    .replace(/^(intent|context|constraints|tools|output)\s*:\s*/gim, '')
+    .replace(FILLER_REGEX, ' ')
+    .replace(/\b(i want this app to|i want to|please can you|could you please)\b/gi, '')
+    .replace(/\s*,\s*,+/g, ',')
+    .replace(/\s+/g, ' ')
+    .replace(/^\s*[,.;:-]+\s*/, '')
+    .trim();
+
+  const words = tightened.split(/\s+/).filter(Boolean);
+  if (words.length > 38) {
+    tightened = `${words.slice(0, 34).join(' ').replace(/[,;:-]+$/, '')}.`;
+  }
+  if (tightened) {
+    tightened = tightened[0].toUpperCase() + tightened.slice(1);
+  }
+
+  const origWords = original.split(/\s+/).filter(Boolean).length;
+  const nextWords = tightened.split(/\s+/).filter(Boolean).length;
+  if (!tightened || nextWords >= origWords || estimateTokens(tightened) >= estimateTokens(original)) {
+    return original;
+  }
+  return tightened;
+}
+
 export function evaluateLiveDensity(prompt = '') {
   const words = prompt.trim().split(/\s+/).filter(Boolean);
   const wordCount = words.length;
-  const fillerCount = (
-    prompt.match(/\b(actually|basically|really|just|kind of|sort of|you know|like|very|thing|stuff|maybe|okay|so yeah)\b/gi) ||
-    []
-  ).length;
+  const fillerCount = (prompt.match(FILLER_REGEX) || []).length;
 
   if (wordCount === 0) {
     return { verdict: 'empty', status: 'gray', label: 'Empty prompt', wordCount: 0, fillerCount: 0, score: 0 };
@@ -21,12 +50,12 @@ export function evaluateLiveDensity(prompt = '') {
     return { verdict: 'too_short', status: 'red', label: `Too short (${wordCount}w) — forces guessing`, wordCount, fillerCount, score: 24 };
   }
   if (wordCount > 85 || fillerCount >= 5) {
-    return { verdict: 'too_wordy', status: 'red', label: `Bloated (${wordCount}w) — trim to save tokens`, wordCount, fillerCount, score: 42 };
+    return { verdict: 'too_wordy', status: 'red', label: `Bloated (${wordCount}w) — tap Compress`, wordCount, fillerCount, score: 42 };
   }
-  if (wordCount > 52 || fillerCount >= 3) {
+  if (wordCount > 48 || fillerCount >= 3) {
     return { verdict: 'verbose', status: 'yellow', label: `Wordy (${wordCount}w) — can tighten`, wordCount, fillerCount, score: 68 };
   }
-  return { verdict: 'optimal', status: 'green', label: `Concise & rich (${wordCount}w)`, wordCount, fillerCount, score: 92 };
+  return { verdict: 'optimal', status: 'green', label: `Concise & rich (${wordCount}w)`, wordCount, fillerCount, score: 94 };
 }
 
 // ===== 0-TOKEN LIVE CIRCUIT CHECK =====
@@ -52,6 +81,9 @@ export function runLiveHeuristic(prompt = '', files = []) {
   const toolsHealth = hasTools ? 'green' : 'gray';
   const outputHealth = !prompt.trim() ? 'gray' : hasOutput ? 'green' : 'yellow';
 
+  const localCompressed = compressPromptLocally(prompt);
+  const canCompress = localCompressed !== prompt.trim() && density.status !== 'green';
+
   const nodes = [
     {
       id: 'node-intent',
@@ -63,7 +95,7 @@ export function runLiveHeuristic(prompt = '', files = []) {
           : intentHealth === 'red'
             ? density.verdict === 'too_short'
               ? 'Too vague (2-5 words)'
-              : 'Bloated — trim filler'
+              : 'Bloated — tap Compress'
             : intentHealth === 'green'
               ? 'Clear goal'
               : 'Tighten action verb',
@@ -87,18 +119,18 @@ export function runLiveHeuristic(prompt = '', files = []) {
     {
       id: 'node-constraints',
       stage: 'constraints',
-      title: 'Constraints',
-      summary: hasConstraints ? 'Guardrails set' : constraintsHealth === 'red' ? 'Zero limits (high retry risk)' : 'Missing limits',
+      title: 'Limits',
+      summary: hasConstraints ? 'Guardrails set' : constraintsHealth === 'red' ? 'Zero limits (retry risk)' : 'Missing limits',
       detail: hasConstraints ? 'Explicit boundaries present.' : '',
       health: constraintsHealth,
       suggestion: 'Add edge-case limits or non-goals.',
-      tokenWeight: hasConstraints ? 24 : 0,
+      tokenWeight: hasConstraints ? 22 : 0,
       enabled: hasConstraints,
     },
     {
       id: 'node-tools',
       stage: 'tools',
-      title: 'Scope / Tools',
+      title: 'Scope',
       summary: hasTools ? 'Target scoped' : 'Missing file/API scope',
       detail: hasTools ? 'Specific module/API named.' : '',
       health: toolsHealth,
@@ -122,6 +154,8 @@ export function runLiveHeuristic(prompt = '', files = []) {
   return {
     density,
     nodes,
+    compressedPrompt: canCompress ? localCompressed : '',
+    canCompress,
     rawTokens: estimateTokens(prompt) + files.reduce((sum, f) => sum + estimateTokens(f.content), 0),
   };
 }

@@ -1,23 +1,35 @@
-/* made by alienGraphs | Overflow-proof mobile-first theme tokens, 4-color palette, and elastic controls */
+/* made by alienGraphs | alienGraphs dark obsidian-teal theme: Cyan for info, Mint for interactive */
 
 /* ===== DESIGN TOKENS ===== */
 :root {
-  --bg-canvas: #080c12;
-  --bg-surface: #101622;
-  --bg-elevated: #161f30;
-  --bg-input: #0c111c;
-  --border-subtle: #243047;
-  --border-strong: #374a6d;
-  --ink-primary: #f4f7ff;
-  --ink-secondary: #a8b7d4;
-  --ink-muted: #7b8ba9;
-  --c-green: #22c55e;
-  --c-yellow: #eab308;
-  --c-red: #ef4444;
-  --c-gray: #64748b;
-  --c-cyan: #38bdf8;
+  --bg-canvas: #081014;
+  --bg-surface: #0f1a20;
+  --bg-elevated: #15232b;
+  --bg-input: #0b1419;
+  --border-subtle: #20333e;
+  --border-strong: #2e4857;
+  --ink-primary: #eef6f8;
+  --ink-secondary: #a8c0cb;
+  --ink-muted: #76919e;
+
+  /* alienGraphs Brand Accents */
+  --info-cyan: #38d9f5;
+  --info-cyan-bg: rgba(56, 217, 245, 0.12);
+  --info-cyan-border: rgba(56, 217, 245, 0.34);
+  --act-mint: #34eab0;
+  --act-mint-strong: #22d39c;
+  --act-mint-ink: #041914;
+  --act-mint-bg: rgba(52, 234, 176, 0.14);
+  --act-mint-border: rgba(52, 234, 176, 0.45);
+
+  /* 4-State Prompt Completeness Palette */
+  --c-green: #34eab0;
+  --c-yellow: #f5c249;
+  --c-red: #f86a6a;
+  --c-gray: #7b909d;
+
   --radius-sm: 8px;
-  --radius-md: 12px;
+  --radius-md: 11px;
   --radius-lg: 14px;
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
@@ -54,7 +66,7 @@ textarea {
   color: inherit;
 }
 
-/* ===== ELASTIC BUTTONS ===== */
+/* ===== INTERACTIVE ELASTIC CONTROLS (MINT) ===== */
 .elastic-btn {
   display: inline-flex;
   align-items: center;
@@ -64,23 +76,28 @@ textarea {
   background: var(--bg-elevated);
   color: var(--ink-primary);
   border-radius: var(--radius-sm);
-  padding: 7px 10px;
+  padding: 6px 10px;
   min-height: 36px;
   max-width: 100%;
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
   touch-action: manipulation;
-  transition: transform 210ms var(--spring), border-color 140ms ease, background-color 140ms ease;
+  transition: transform 200ms var(--spring), border-color 140ms ease, background-color 140ms ease, box-shadow 160ms ease;
 }
 
 .elastic-btn:hover:not(:disabled) {
-  border-color: var(--border-strong);
+  border-color: var(--act-mint-border);
   transform: scale(1.03);
 }
 
 .elastic-btn:active:not(:disabled) {
   transform: scale(0.92);
+}
+
+.elastic-btn:focus-visible {
+  outline: 2px solid var(--act-mint);
+  outline-offset: 2px;
 }
 
 .elastic-btn:disabled {
@@ -89,10 +106,16 @@ textarea {
 }
 
 .elastic-btn.primary {
-  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
-  border-color: var(--c-cyan);
-  color: #ffffff;
-  font-weight: 600;
+  background: var(--act-mint);
+  border-color: var(--act-mint);
+  color: var(--act-mint-ink);
+  font-weight: 700;
+  box-shadow: 0 0 14px rgba(52, 234, 176, 0.22);
+}
+
+.elastic-btn.primary:hover:not(:disabled) {
+  background: #4ff0bc;
+  border-color: #4ff0bc;
 }
 
 .elastic-btn.icon-only {
@@ -103,15 +126,15 @@ textarea {
 }
 
 .elastic-btn.compact-btn {
-  min-height: 30px;
-  padding: 4px 8px;
+  min-height: 29px;
+  padding: 3px 8px;
   font-size: 12px;
 }
 
-/* ===== SHELL & 1-ROW TOP BAR ===== */
+/* ===== SHELL & 1-ROW HEADER ===== */
 .app-shell {
   width: 100%;
-  max-width: 1320px;
+  max-width: 1300px;
   min-height: 100dvh;
   margin: 0 auto;
   padding: 8px 10px 18px;
@@ -145,12 +168,19 @@ textarea {
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  background: rgba(56, 189, 248, 0.14);
-  border: 1px solid rgba(56, 189, 248, 0.4);
-  color: var(--c-cyan);
+  background: var(--info-cyan-bg);
+  border: 1px solid var(--info-cyan-border);
+  color: var(--info-cyan);
   display: grid;
   place-items: center;
   flex-shrink: 0;
+}
+
+.brand-text {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
 }
 
 .brand-title {
@@ -161,6 +191,13 @@ textarea {
   white-space: nowrap;
 }
 
+.brand-sub {
+  font-size: 10.5px;
+  color: var(--info-cyan);
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
 .top-actions {
   display: flex;
   align-items: center;
@@ -168,16 +205,20 @@ textarea {
   flex-shrink: 0;
 }
 
-.status-badge {
+/* ===== INFO PILLS & STATUS (CYAN) ===== */
+.status-badge,
+.info-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 9px;
+  padding: 3px 8px;
   border-radius: 999px;
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-input);
+  border: 1px solid var(--info-cyan-border);
+  background: var(--info-cyan-bg);
+  color: #bcefff;
   white-space: nowrap;
 }
 
@@ -188,13 +229,13 @@ textarea {
 }
 
 .status-dot.live {
-  background: var(--c-green);
-  box-shadow: 0 0 8px var(--c-green);
+  background: var(--act-mint);
+  box-shadow: 0 0 8px var(--act-mint);
 }
 
 .status-dot.simulation {
   background: var(--c-yellow);
-  box-shadow: 0 0 8px var(--c-yellow);
+  box-shadow: 0 0 6px var(--c-yellow);
 }
 
 /* ===== 2-TAB SWITCHER & GRID ===== */
@@ -221,7 +262,7 @@ textarea {
   padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   min-width: 0;
   overflow: hidden;
@@ -271,8 +312,8 @@ textarea {
   gap: 8px;
   padding: 8px 10px;
   border-radius: var(--radius-md);
-  background: rgba(239, 68, 68, 0.14);
-  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(248, 106, 106, 0.14);
+  border: 1px solid rgba(248, 106, 106, 0.4);
   color: #fecaca;
   font-size: 12.5px;
 }
@@ -280,7 +321,7 @@ textarea {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(3, 6, 12, 0.8);
+  background: rgba(4, 9, 12, 0.82);
   display: grid;
   place-items: center;
   padding: 12px;
@@ -288,7 +329,7 @@ textarea {
 }
 
 .modal-sheet {
-  width: min(480px, 100%);
+  width: min(460px, 100%);
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -312,7 +353,7 @@ textarea {
 
 .field-input:focus,
 .code-textarea:focus {
-  border-color: var(--c-cyan);
+  border-color: var(--act-mint);
 }
 
 .code-textarea {

@@ -1,4 +1,4 @@
-// made by alienGraphs | Delegated click and form action handlers for PromptCircuit
+// made by alienGraphs | Delegated click and state sync handlers for VisualPrompter
 
 import { runLiveHeuristic } from './liveHeuristic.js';
 import { STARTER_PRESETS } from './presets.js';
@@ -9,6 +9,8 @@ export function syncLiveState(state) {
   state.nodes = live.nodes;
   state.density = live.density;
   state.rawTokens = live.rawTokens;
+  state.canCompress = live.canCompress;
+  state.refinedPrompt = live.compressedPrompt || '';
   state.isLiveHeuristic = true;
 }
 
@@ -56,13 +58,11 @@ export function handleClickAction({
     if (!preset) return;
     state.prompt = preset.prompt;
     state.files = preset.files.map((f) => ({ ...f }));
-    state.refinedPrompt = '';
     state.baselineCode = '';
     syncLiveState(state);
     render();
-  } else if (action === 'apply-compressed' && state.refinedPrompt) {
+  } else if (action === 'apply-compressed' && state.canCompress && state.refinedPrompt) {
     state.prompt = state.refinedPrompt;
-    state.refinedPrompt = '';
     syncLiveState(state);
     render();
   } else if (action === 'deep-analyze') {
@@ -120,11 +120,11 @@ export function handleClickAction({
     };
     render();
   } else if (action === 'copy-preflight') {
-    void copyText(state.refinedPrompt || state.prompt, 'copiedPrompt');
+    void copyText(state.canCompress && state.refinedPrompt ? state.refinedPrompt : state.prompt, 'copiedPrompt');
   } else if (action === 'copy-output') {
     const text =
       state.outputTab === 'preflight'
-        ? state.runResult?.compiledPrompt || state.refinedPrompt
+        ? state.runResult?.compiledPrompt || state.prompt
         : state.runResult?.code || '';
     void copyText(text, 'copiedOutput');
   }

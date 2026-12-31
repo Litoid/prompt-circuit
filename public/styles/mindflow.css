@@ -1,4 +1,4 @@
-/* made by alienGraphs | Tab 2 Live Mind animated SVG flow diagram and thought peek styles */
+/* made by alienGraphs | Tab 2 Live Mind visual graph styled with alienGraphs Cyan info & Mint interactive */
 
 /* ===== EMPTY STATE ===== */
 .mind-empty {
@@ -7,31 +7,31 @@
   align-items: center;
   text-align: center;
   gap: 10px;
-  padding: 28px 14px;
+  padding: 26px 14px;
 }
 
 .mind-empty-icon {
-  width: 54px;
-  height: 54px;
-  border-radius: 16px;
-  background: rgba(56, 189, 248, 0.14);
-  border: 1px solid rgba(56, 189, 248, 0.4);
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: var(--info-cyan-bg);
+  border: 1px solid var(--info-cyan-border);
   display: grid;
   place-items: center;
 }
 
 .mind-empty p {
   margin: 0;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--ink-secondary);
-  max-width: 320px;
+  max-width: 310px;
 }
 
 /* ===== MIND TOOLBAR ===== */
 .mind-shell {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
   width: 100%;
   min-width: 0;
 }
@@ -48,29 +48,14 @@
 .mind-stats-inline {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .mind-counter {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
-  color: var(--ink-secondary);
-}
-
-.mini-pill {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  padding: 4px 7px;
-  border-radius: 999px;
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-  color: var(--ink-secondary);
-}
-
-.mini-pill.good {
-  color: #86efac;
-  border-color: rgba(34, 197, 94, 0.35);
+  color: var(--info-cyan);
 }
 
 /* ===== VISUAL FLOW CANVAS ===== */
@@ -78,35 +63,37 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 12px 8px;
+  padding: 10px 8px;
   border-radius: var(--radius-md);
-  background: radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.08), transparent 65%), #070b12;
+  background: radial-gradient(circle at 50% 0%, rgba(56, 217, 245, 0.08), transparent 65%), #060d11;
   border: 1px solid var(--border-subtle);
   width: 100%;
   min-width: 0;
 }
 
 .mind-wire {
-  height: 18px;
+  height: 14px;
   display: flex;
   justify-content: center;
+  align-items: center;
 }
 
 .mind-fork-svg {
   width: 100%;
-  max-width: 280px;
+  max-width: 260px;
   height: 22px;
 }
 
 .mind-fork-svg svg {
   width: 100%;
   height: 100%;
+  display: block;
 }
 
 .mind-branch-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 7px;
   width: 100%;
   max-width: 340px;
 }
@@ -117,18 +104,22 @@
   gap: 7px;
   width: 100%;
   max-width: 260px;
-  padding: 7px 9px;
+  padding: 6px 8px;
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   text-align: left;
   cursor: pointer;
   min-width: 0;
-  transition: transform 200ms var(--spring), opacity 200ms ease, box-shadow 200ms ease;
+  transition: transform 180ms var(--spring), opacity 180ms ease, box-shadow 180ms ease, border-color 140ms ease;
 }
 
 .mind-branch-row .mind-node {
   max-width: none;
+}
+
+.mind-node:hover {
+  border-color: var(--act-mint-border);
 }
 
 .mind-node:active {
@@ -145,7 +136,8 @@
 }
 
 .mind-node.selected {
-  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.55);
+  border-color: var(--info-cyan);
+  box-shadow: 0 0 0 1px var(--info-cyan-border);
 }
 
 .mind-node.pulse-now {
@@ -153,8 +145,8 @@
 }
 
 @keyframes nodePulse {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45); }
-  50% { box-shadow: 0 0 16px rgba(56, 189, 248, 0.45); }
+  0%, 100% { box-shadow: 0 0 0 1px rgba(56, 217, 245, 0.45); }
+  50% { box-shadow: 0 0 14px rgba(56, 217, 245, 0.45); }
 }
 
 .mind-icon {
@@ -179,23 +171,17 @@
 .mind-tok {
   font-family: var(--font-mono);
   font-size: 10.5px;
-  color: var(--ink-muted);
+  color: var(--info-cyan);
   flex-shrink: 0;
 }
 
-/* ===== COMPACT THOUGHT PEEK ===== */
+/* ===== COMPACT THOUGHT PEEK (NO LEFT COLORED BORDER) ===== */
 .thought-peek {
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  border-left-width: 4px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--info-cyan-border);
   background: var(--bg-input);
   padding: 8px 10px;
 }
-
-.thought-peek.state-green { border-left-color: var(--c-green); }
-.thought-peek.state-yellow { border-left-color: var(--c-yellow); }
-.thought-peek.state-red { border-left-color: var(--c-red); }
-.thought-peek.state-gray { border-left-color: var(--c-gray); }
 
 .thought-peek-head {
   display: flex;
@@ -203,13 +189,13 @@
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 
-.thought-peek-head span {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--ink-muted);
+.thought-peek-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .thought-peek p {

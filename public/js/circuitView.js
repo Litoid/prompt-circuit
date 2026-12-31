@@ -1,4 +1,4 @@
-// made by alienGraphs | 4-color visual vertical circuit renderer (Green, Yellow, Red, Gray)
+// made by alienGraphs | Sleek slim single-row 4-color vertical circuit pills matching Tab 2 density
 
 import { esc } from './escape.js';
 import { icon } from './icons.js';
@@ -13,7 +13,7 @@ const STAGE_META = {
 
 const STATE_LABELS = {
   green: 'OK',
-  yellow: 'Fix',
+  yellow: 'Warn',
   red: 'Bad',
   gray: 'Missing',
 };
@@ -30,7 +30,7 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
   `;
 
   if (!nodes.length) {
-    return `${legend}<div class="impact-callout">Start typing to light up the 5-block circuit at 0 tokens.</div>`;
+    return `${legend}<div class="impact-callout">Type a prompt to illuminate the 5-block circuit at 0 tokens.</div>`;
   }
 
   const blocks = nodes
@@ -39,17 +39,19 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
       const health = ['green', 'yellow', 'red', 'gray'].includes(node.health) ? node.health : 'gray';
       const isExpanded = expandedId === node.id;
       const nextNode = nodes[index + 1];
-      const wireActive = node.enabled && health !== 'gray' && (!nextNode || (nextNode.enabled && nextNode.health !== 'gray'));
+      const wireActive =
+        node.enabled && health !== 'gray' && (!nextNode || (nextNode.enabled && nextNode.health !== 'gray'));
 
       const drawerHtml = isExpanded
         ? `
           <div class="node-drawer">
+            <div class="node-drawer-note">${esc(node.summary)}</div>
             <textarea
               class="code-textarea"
               rows="2"
               data-action="edit-node-detail"
               data-node-id="${esc(node.id)}"
-              aria-label="${esc(node.title)} detail"
+              aria-label="${esc(meta.label)} detail"
               placeholder="Add concise ${esc(meta.label.toLowerCase())}..."
             >${esc(node.detail)}</textarea>
             ${
@@ -59,12 +61,12 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
                     <span>${esc(node.suggestion)}</span>
                     <button
                       type="button"
-                      class="elastic-btn compact-btn"
+                      class="elastic-btn compact-btn primary"
                       data-action="apply-suggestion"
                       data-node-id="${esc(node.id)}"
                       ${isBusy ? 'disabled' : ''}
                     >
-                      ${icon('wand', 13)}
+                      ${icon('wand', 12)}
                       <span>Fix</span>
                     </button>
                   </div>
@@ -79,12 +81,11 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
         index < nodes.length - 1
           ? `
             <div class="wire-segment" aria-hidden="true">
-              <svg class="wire-svg" viewBox="0 0 40 20">
+              <svg class="wire-svg" width="24" height="14" viewBox="0 0 24 14">
                 <line
-                  x1="20" y1="0" x2="20" y2="20"
+                  x1="12" y1="0" x2="12" y2="14"
                   class="${wireActive ? `wire-active wire-${health}` : 'wire-bypassed'}"
                 />
-                <circle cx="20" cy="10" r="2.8" class="wire-dot-${wireActive ? health : 'gray'}" />
               </svg>
             </div>
           `
@@ -92,10 +93,10 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
 
       return `
         <div class="circuit-item">
-          <article class="circuit-node state-${health} ${node.enabled ? 'energized' : 'bypassed'}">
+          <article class="circuit-node state-${health} ${node.enabled ? 'energized' : 'bypassed'} ${isExpanded ? 'expanded' : ''}">
             <div class="node-header">
               <div class="node-icon-box icon-${health}" aria-hidden="true">
-                ${icon(meta.iconName, 16)}
+                ${icon(meta.iconName, 14)}
               </div>
 
               <div
@@ -105,24 +106,22 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
                 data-action="expand-node"
                 data-node-id="${esc(node.id)}"
               >
-                <div class="node-title-row">
-                  <span class="node-title">${esc(meta.label)}</span>
-                  <span class="health-pill pill-${health}">${STATE_LABELS[health]}</span>
-                  <span class="tok-pill">${Number(node.tokenWeight) || 0}t</span>
-                </div>
-                <p class="node-summary">${esc(node.summary)}</p>
+                <span class="node-title">${esc(meta.label)}</span>
+                <span class="health-pill pill-${health}">${STATE_LABELS[health]}</span>
+                <span class="node-hint">${esc(node.summary)}</span>
+                <span class="tok-pill">${Number(node.tokenWeight) || 0}t</span>
               </div>
 
               <button
                 type="button"
-                class="power-toggle ${node.enabled ? `toggle-${health}` : 'off'}"
+                class="power-toggle ${node.enabled ? 'on' : 'off'}"
                 data-action="toggle-node"
                 data-node-id="${esc(node.id)}"
                 ${isBusy ? 'disabled' : ''}
                 aria-label="${node.enabled ? 'Disconnect' : 'Reconnect'} ${esc(meta.label)}"
                 title="${node.enabled ? 'Disconnect block' : 'Enable block'}"
               >
-                ${icon('power', 16)}
+                ${icon('power', 14)}
               </button>
             </div>
             ${drawerHtml}

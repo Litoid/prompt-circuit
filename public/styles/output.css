@@ -1,4 +1,4 @@
-/* made by alienGraphs | Overflow-safe code diff drawer and output tab styles */
+/* made by alienGraphs | Overflow-safe code diff drawer with Cyan info callouts */
 
 /* ===== DIFF DRAWER ===== */
 .diff-drawer {
@@ -25,7 +25,7 @@
 .diff-frame {
   width: 100%;
   max-width: 100%;
-  background: #06090f;
+  background: #050b0e;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   overflow-x: auto;
@@ -48,12 +48,12 @@
 }
 
 .diff-line.added {
-  background: rgba(34, 197, 94, 0.14);
-  color: #bbf7d0;
+  background: rgba(52, 234, 176, 0.12);
+  color: #bbf7e4;
 }
 
 .diff-line.removed {
-  background: rgba(239, 68, 68, 0.16);
+  background: rgba(248, 106, 106, 0.15);
   color: #fecaca;
 }
 
@@ -78,9 +78,9 @@
 
 .impact-callout {
   font-size: 12.5px;
-  color: #bae6fd;
-  background: rgba(56, 189, 248, 0.09);
-  border: 1px solid rgba(56, 189, 248, 0.28);
+  color: #bcefff;
+  background: var(--info-cyan-bg);
+  border: 1px solid var(--info-cyan-border);
   border-radius: var(--radius-sm);
   padding: 8px 10px;
 }

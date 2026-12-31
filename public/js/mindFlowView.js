@@ -1,4 +1,4 @@
-// made by alienGraphs | Tab 2 Live Mind visual AI thinking flow graph with animated playback and code diff
+// made by alienGraphs | Tab 2 Live Mind visual AI thinking flow graph with alienGraphs Cyan/Mint styling
 
 import { esc } from './escape.js';
 import { icon } from './icons.js';
@@ -23,11 +23,11 @@ export function renderMindFlow({
   if (!runResult) {
     return `
       <div class="mind-empty">
-        <div class="mind-empty-icon">${icon('brain', 28, '#38bdf8')}</div>
+        <div class="mind-empty-icon">${icon('brain', 26, '#38d9f5')}</div>
         <strong>Visual AI Mind Flow</strong>
-        <p>Tap <b>Live Mind</b> to watch how the AI parses intent, scans context, branches approaches, and checks limits — with icons &amp; wires instead of walls of text.</p>
+        <p>Tap <b>Live Mind</b> to watch Gemini Helium parse intent, scan context, branch approaches, and check limits — with icons &amp; wires instead of walls of text.</p>
         <button type="button" class="elastic-btn primary" data-action="run-live-mind" ${isBusy ? 'disabled' : ''}>
-          ${icon('play', 15)}
+          ${icon('play', 14)}
           <span>Run Live Mind</span>
         </button>
       </div>
@@ -70,7 +70,7 @@ export function renderMindFlow({
         data-action="select-mind-step"
         data-step-id="${esc(step.id)}"
       >
-        <span class="mind-icon icon-${esc(step.status)}">${icon(iconName, 15)}</span>
+        <span class="mind-icon icon-${esc(step.status)}">${icon(iconName, 14)}</span>
         <span class="mind-label">${esc(step.label)}</span>
         <span class="mind-tok">${step.pruned ? 'pruned' : `${step.tokens}t`}</span>
       </button>
@@ -79,8 +79,8 @@ export function renderMindFlow({
 
   const renderVerticalWire = (active) => `
     <div class="mind-wire" aria-hidden="true">
-      <svg width="24" height="18" viewBox="0 0 24 18">
-        <line x1="12" y1="0" x2="12" y2="18" class="${active ? 'wire-active wire-green' : 'wire-bypassed'}" />
+      <svg class="wire-svg" width="24" height="14" viewBox="0 0 24 14">
+        <line x1="12" y1="0" x2="12" y2="14" class="${active ? 'wire-active wire-cyan' : 'wire-bypassed'}" />
       </svg>
     </div>
   `;
@@ -88,17 +88,17 @@ export function renderMindFlow({
   const branchHtml = branchSteps.length
     ? `
       <div class="mind-fork-svg" aria-hidden="true">
-        <svg viewBox="0 0 240 24" preserveAspectRatio="none">
-          <path d="M120 0 C120 12 60 10 60 24" class="wire-bypassed" fill="none" />
-          <path d="M120 0 C120 12 180 10 180 24" class="wire-active wire-green" fill="none" />
+        <svg viewBox="0 0 240 22" preserveAspectRatio="none">
+          <path d="M120 0 C120 11 60 9 60 22" class="wire-bypassed" fill="none" />
+          <path d="M120 0 C120 11 180 9 180 22" class="wire-active wire-cyan" fill="none" />
         </svg>
       </div>
       <div class="mind-branch-row">
         ${branchSteps.map((s) => renderNodeCard(s)).join('')}
       </div>
       <div class="mind-fork-svg" aria-hidden="true">
-        <svg viewBox="0 0 240 24" preserveAspectRatio="none">
-          <path d="M180 0 C180 12 120 10 120 24" class="wire-active wire-green" fill="none" />
+        <svg viewBox="0 0 240 22" preserveAspectRatio="none">
+          <path d="M180 0 C180 11 120 9 120 22" class="wire-active wire-cyan" fill="none" />
         </svg>
       </div>
     `
@@ -109,19 +109,19 @@ export function renderMindFlow({
       <div class="mind-toolbar">
         <div class="mind-controls">
           <button type="button" class="elastic-btn icon-only primary" data-action="toggle-mind-play" aria-label="${isPlaying ? 'Pause' : 'Replay'} flow">
-            ${isPlaying ? icon('pause', 15) : icon('play', 15)}
+            ${isPlaying ? icon('pause', 14) : icon('play', 14)}
           </button>
           <button type="button" class="elastic-btn icon-only" data-action="step-mind" aria-label="Next thought step" title="Step forward">
-            ${icon('step', 15)}
+            ${icon('step', 14)}
           </button>
           <span class="mind-counter">${Math.min(activeStepIndex + 1, steps.length)}/${steps.length}</span>
         </div>
 
         <div class="mind-stats-inline">
-          <span class="mini-pill">${totalThoughtTokens}t mind</span>
-          ${telemetry ? `<span class="mini-pill good">-${telemetry.savingsPercent}% waste</span>` : ''}
+          <span class="info-pill">${totalThoughtTokens}t mind</span>
+          ${telemetry ? `<span class="info-pill">-${telemetry.savingsPercent}% waste</span>` : ''}
           <button type="button" class="elastic-btn compact-btn ${showDiff ? 'primary' : ''}" data-action="toggle-mind-diff">
-            ${icon('diff', 14)}
+            ${icon('diff', 13)}
             <span>Diff</span>
           </button>
         </div>
@@ -140,10 +140,13 @@ export function renderMindFlow({
       ${
         selectedStep
           ? `
-            <div class="thought-peek state-${esc(selectedStep.status)}">
+            <div class="thought-peek">
               <div class="thought-peek-head">
-                <strong>${esc(selectedStep.label)}</strong>
-                <span>${selectedStep.pruned ? 'Pruned branch' : `${selectedStep.tokens} tokens`}</span>
+                <span class="thought-peek-title">
+                  <i class="dot-${esc(selectedStep.status)}"></i>
+                  <strong>${esc(selectedStep.label)}</strong>
+                </span>
+                <span class="info-pill">${selectedStep.pruned ? 'pruned' : `${selectedStep.tokens}t`}</span>
               </div>
               <p>${esc(selectedStep.thought)}</p>
             </div>
