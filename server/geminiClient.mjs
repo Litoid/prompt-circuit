@@ -68,17 +68,9 @@ const EXECUTE_SCHEMA = {
   required: ['language', 'filename', 'code', 'compiledPrompt', 'impactSummary', 'mindFlow'],
 };
 
-// ===== ADAPTIVE THINKING LEVEL (LOW / MEDIUM) =====
-export function chooseAdaptiveThinkingLevel({ mode, prompt = '', files = [], nodes = [] }) {
-  const wordCount = prompt.trim().split(/\s+/).filter(Boolean).length;
-  const activeCount = nodes.filter((n) => n.enabled).length;
-
-  // Pre-flight analysis uses LOW unless prompt is very dense/multi-file
-  if (mode === 'analyze') {
-    return files.length >= 2 || wordCount > 110 ? 'MEDIUM' : 'LOW';
-  }
-  // Live Mind scales adaptively: LOW for fast simple prompts, MEDIUM for richer/multi-file code reasoning
-  return files.length >= 1 || wordCount >= 35 || activeCount >= 4 ? 'MEDIUM' : 'LOW';
+// ===== HELIUM THINKING LEVEL (LOW) =====
+export function chooseAdaptiveThinkingLevel() {
+  return 'LOW';
 }
 
 // ===== API KEY & REST HELPERS =====

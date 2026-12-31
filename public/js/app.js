@@ -54,7 +54,7 @@ function render() {
     ? `
       <div class="error-banner" role="alert">
         <span>${esc(state.errorMsg)}</span>
-        <button type="button" class="elastic-btn icon-only" data-action="dismiss-error" aria-label="Dismiss error">
+        <button type="button" class="elastic-btn icon-only close-btn" data-action="dismiss-error" aria-label="Dismiss error">
           ${icon('x', 15)}
         </button>
       </div>

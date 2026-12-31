@@ -149,6 +149,54 @@ textarea {
   font-size: 12px;
 }
 
+.elastic-btn.close-btn {
+  border-color: rgba(235, 92, 102, 0.58);
+  background: rgba(168, 42, 54, 0.5);
+  color: #ffdce0;
+}
+
+.elastic-btn.close-btn svg {
+  color: #ff9ea6;
+}
+
+.elastic-btn.close-btn:hover:not(:disabled) {
+  border-color: rgba(244, 114, 124, 0.8);
+  background: rgba(196, 52, 66, 0.68);
+  box-shadow: 0 0 10px rgba(235, 92, 102, 0.28);
+}
+
+.elastic-btn.close-btn:active:not(:disabled) {
+  border-color: #f87171;
+  background: rgba(212, 58, 72, 0.88);
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(248, 113, 113, 0.42);
+}
+
+.elastic-btn.close-btn:active:not(:disabled) svg {
+  color: #ffffff;
+}
+
+.elastic-btn.is-thinking:disabled {
+  opacity: 0.96;
+  cursor: progress;
+  border-color: var(--act-mint);
+  background: rgba(52, 234, 176, 0.16);
+  animation: thinkingPulse 1.2s ease-in-out infinite;
+}
+
+.spin-icon {
+  animation: spin360 0.75s linear infinite;
+}
+
+@keyframes spin360 {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes thinkingPulse {
+  0%, 100% { box-shadow: 0 0 6px rgba(52, 234, 176, 0.2); }
+  50% { box-shadow: 0 0 16px rgba(52, 234, 176, 0.48); }
+}
+
 /* ===== SHELL & 1-ROW HEADER ===== */
 .app-shell {
   width: 100%;

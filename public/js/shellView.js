@@ -5,8 +5,8 @@ import { icon } from './icons.js';
 import { STARTER_PRESETS } from './presets.js';
 
 // ===== TOP BAR RENDERER =====
-export function renderTopBar({ runtimeMode, byokKey, thinkingLevel }) {
-  const modeLabel = runtimeMode === 'live' ? `Helium · ${thinkingLevel || 'low'}` : 'Preview';
+export function renderTopBar({ runtimeMode, byokKey }) {
+  const modeLabel = runtimeMode === 'live' ? 'Helium' : 'Preview';
   return `
     <header class="top-bar">
       <div class="brand-group">
@@ -18,7 +18,7 @@ export function renderTopBar({ runtimeMode, byokKey, thinkingLevel }) {
       </div>
 
       <div class="top-actions">
-        <span class="status-badge" title="${runtimeMode === 'live' ? 'Live Gemini Helium adaptive runtime' : 'Preview mode — tap key for live Gemini Helium'}">
+        <span class="status-badge" title="${runtimeMode === 'live' ? 'Live Gemini Helium (Low) runtime' : 'Preview mode — tap key for live Gemini Helium'}">
           <span class="status-dot ${esc(runtimeMode)}"></span>
           <span>${esc(modeLabel)}</span>
         </span>
@@ -149,9 +149,14 @@ export function renderComposer({ prompt, files, isBusy, copiedPrompt, canCompres
         >
           ${copiedPrompt ? icon('check', 15, '#34eab0') : icon('copy', 15)}
         </button>
-        <button type="button" class="elastic-btn" data-action="deep-analyze" ${isBusy || !prompt.trim() ? 'disabled' : ''}>
-          ${icon('zap', 15)}
-          <span>${isBusy ? 'Checking...' : 'AI Check'}</span>
+        <button
+          type="button"
+          class="elastic-btn ${isBusy ? 'is-thinking' : ''}"
+          data-action="deep-analyze"
+          ${isBusy || !prompt.trim() ? 'disabled' : ''}
+          aria-busy="${isBusy ? 'true' : 'false'}"
+        >
+          ${isBusy ? icon('loader', 16, 'currentColor', 'spin-icon') : `${icon('zap', 15)}<span>AI Check</span>`}
         </button>
         <button type="button" class="elastic-btn primary" data-action="run-live-mind" ${isBusy || !prompt.trim() ? 'disabled' : ''}>
           ${icon('brain', 15)}

@@ -10,7 +10,7 @@ export function renderFileModal() {
       <form class="modal-sheet" id="file-snippet-form">
         <div class="modal-header">
           <h2 class="modal-title">Attach Code Snippet</h2>
-          <button type="button" class="elastic-btn icon-only" data-action="close-modal" aria-label="Close">
+          <button type="button" class="elastic-btn icon-only close-btn" data-action="close-modal" aria-label="Close">
             ${icon('x', 16)}
           </button>
         </div>
@@ -41,7 +41,7 @@ export function renderKeyModal(currentKey) {
       <form class="modal-sheet" id="session-key-form">
         <div class="modal-header">
           <h2 class="modal-title">Session Gemini API Key</h2>
-          <button type="button" class="elastic-btn icon-only" data-action="close-modal" aria-label="Close">
+          <button type="button" class="elastic-btn icon-only close-btn" data-action="close-modal" aria-label="Close">
             ${icon('x', 16)}
           </button>
         </div>

@@ -7,8 +7,8 @@ import { chooseAdaptiveThinkingLevel, DEFAULT_MODEL } from '../server/geminiClie
 
 const VALID_COLORS = new Set(['green', 'yellow', 'red', 'gray']);
 
-// ===== HELIUM ADAPTIVE THINKING TESTS =====
-test('defaults to gemini-helium and scales thinkingLevel adaptively between LOW and MEDIUM', () => {
+// ===== HELIUM THINKING TESTS =====
+test('defaults to gemini-helium with LOW thinkingLevel across analyze and execute', () => {
   assert.equal(DEFAULT_MODEL, 'gemini-helium');
   assert.equal(chooseAdaptiveThinkingLevel({ mode: 'analyze', prompt: 'fix auth', files: [] }), 'LOW');
   assert.equal(
@@ -18,7 +18,7 @@ test('defaults to gemini-helium and scales thinkingLevel adaptively between LOW 
       files: [{ name: 'a.ts', content: 'export const x = 1;' }],
       nodes: [{ enabled: true }],
     }),
-    'MEDIUM'
+    'LOW'
   );
 });
 
@@ -76,7 +76,7 @@ test('API compresses bloated prompts without inflating already-concise green pro
     });
     assert.equal(baseRunRes.status, 200);
     const baseline = await baseRunRes.json();
-    assert.equal(baseline.thinkingLevel, 'medium');
+    assert.equal(baseline.thinkingLevel, 'low');
     assert.ok(baseline.mindFlow.some((s) => s.kind === 'branch' && s.pruned === true));
   } finally {
     await new Promise((resolve) => server.close(resolve));

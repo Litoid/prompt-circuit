@@ -1,0 +1,130 @@
+/* made by alienGraphs | Prompt composer, preset chips, file pills, and action bar styles */
+
+/* ===== COMPOSER ===== */
+.composer-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+}
+
+.preset-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
+}
+
+.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--act-mint-border);
+  background: var(--act-mint-bg);
+  color: #dcfff2;
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 180ms var(--spring), border-color 140ms ease, background-color 140ms ease;
+}
+
+.chip-btn svg {
+  color: var(--act-mint);
+}
+
+.chip-btn:hover {
+  border-color: var(--act-mint);
+  background: rgba(52, 234, 176, 0.2);
+}
+
+.chip-btn:active {
+  transform: scale(0.92);
+}
+
+.prompt-input {
+  width: 100%;
+  min-height: 66px;
+  max-height: 140px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  resize: vertical;
+  outline: none;
+}
+
+.prompt-input:focus {
+  border-color: var(--act-mint);
+}
+
+.files-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.file-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  background: var(--info-cyan-bg);
+  border: 1px solid var(--info-cyan-border);
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #c2f2ff;
+}
+
+.file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 140px;
+}
+
+.file-pill button {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: rgba(168, 42, 54, 0.5);
+  border: 1px solid rgba(235, 92, 102, 0.58);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: #ff9ea6;
+  transition: transform 160ms var(--spring), background-color 140ms ease, border-color 140ms ease;
+}
+
+.file-pill button:hover {
+  border-color: rgba(244, 114, 124, 0.8);
+  background: rgba(196, 52, 66, 0.68);
+}
+
+.file-pill button:active {
+  border-color: #f87171;
+  background: rgba(212, 58, 72, 0.88);
+  color: #ffffff;
+  transform: scale(0.9);
+}
+
+.composer-actions {
+  display: grid;
+  grid-template-columns: 36px 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+}
