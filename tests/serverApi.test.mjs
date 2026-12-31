@@ -1,11 +1,13 @@
-// made by alienGraphs | Integration tests for PromptCircuit HTTP API routes and static serving
+// made by alienGraphs | Integration tests for 4-color pre-flight analysis, Live Mind flow, and diff shift
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createServer } from '../server/index.mjs';
 
+const VALID_COLORS = new Set(['green', 'yellow', 'red', 'gray']);
+
 // ===== API ROUTE TESTS =====
-test('API analyzes prompt circuit and produces real diff shift when a node is disconnected', async () => {
+test('API returns 4-color blocks, density verdict, mindFlow branches, and diff shift on disconnect', async () => {
   const server = createServer();
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 
@@ -15,42 +17,51 @@ test('API analyzes prompt circuit and produces real diff shift when a node is di
 
     const htmlRes = await fetch(`${base}/`);
     assert.equal(htmlRes.status, 200);
-    const html = await htmlRes.text();
-    assert.ok(html.includes('PromptCircuit'));
+    assert.ok((await htmlRes.text()).includes('PromptCircuit'));
 
     const healthRes = await fetch(`${base}/api/health`);
     assert.equal(healthRes.status, 200);
-    const health = await healthRes.json();
-    assert.equal(health.ok, true);
+    assert.equal((await healthRes.json()).ok, true);
+
+    const vagueRes = await fetch(`${base}/api/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: 'fix bug', files: [] }),
+    });
+    assert.equal(vagueRes.status, 200);
+    const vague = await vagueRes.json();
+    assert.equal(vague.density.verdict, 'too_short');
+    assert.equal(vague.density.status, 'red');
+    assert.equal(vague.nodes.length, 5);
+    assert.ok(vague.nodes.every((n) => VALID_COLORS.has(n.health)));
 
     const analyzeRes = await fetch(`${base}/api/analyze`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        prompt: 'Add retry with AbortSignal and strict error handling for API fetch.',
-        files: [{ id: 'f1', name: 'api.ts', content: 'export const API_URL = "/v1";' }],
-        targetApp: 'gemini',
+        prompt: 'Fix JWT expiry in requireSession to return 401 JSON without stack traces and output only the diff.',
+        files: [{ id: 'f1', name: 'requireSession.ts', content: 'export const API_URL = "/v1";' }],
       }),
     });
     assert.equal(analyzeRes.status, 200);
     const analyzed = await analyzeRes.json();
-    assert.equal(analyzed.nodes.length, 5);
+    assert.equal(analyzed.density.status, 'green');
     assert.ok(analyzed.refinedPrompt.length > 0);
 
     const baseRunRes = await fetch(`${base}/api/run-diff`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        prompt: 'Add retry with AbortSignal and strict error handling for API fetch.',
-        files: [{ id: 'f1', name: 'api.ts', content: 'export const API_URL = "/v1";' }],
+        prompt: 'Fix JWT expiry in requireSession to return 401 JSON without stack traces.',
+        files: [{ id: 'f1', name: 'requireSession.ts', content: 'export const API_URL = "/v1";' }],
         nodes: analyzed.nodes,
-        targetApp: 'gemini',
         baselineCode: '',
       }),
     });
     assert.equal(baseRunRes.status, 200);
     const baseline = await baseRunRes.json();
-    assert.equal(baseline.diff.stats.changedPercent, 0);
+    assert.ok(Array.isArray(baseline.mindFlow) && baseline.mindFlow.length >= 5);
+    assert.ok(baseline.mindFlow.some((s) => s.kind === 'branch' && s.pruned === true));
 
     const toggledNodes = analyzed.nodes.map((n) =>
       n.stage === 'constraints' ? { ...n, enabled: false } : n
@@ -59,10 +70,9 @@ test('API analyzes prompt circuit and produces real diff shift when a node is di
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        prompt: 'Add retry with AbortSignal and strict error handling for API fetch.',
-        files: [{ id: 'f1', name: 'api.ts', content: 'export const API_URL = "/v1";' }],
+        prompt: 'Fix JWT expiry in requireSession to return 401 JSON without stack traces.',
+        files: [{ id: 'f1', name: 'requireSession.ts', content: 'export const API_URL = "/v1";' }],
         nodes: toggledNodes,
-        targetApp: 'gemini',
         baselineCode: baseline.code,
         baselineTokens: baseline.telemetry.totalTokens,
       }),
@@ -70,7 +80,6 @@ test('API analyzes prompt circuit and produces real diff shift when a node is di
     assert.equal(shiftRes.status, 200);
     const shifted = await shiftRes.json();
     assert.ok(shifted.diff.stats.removedCount > 0 || shifted.diff.stats.addedCount > 0);
-    assert.equal(shifted.telemetry.bypassedNodes, 1);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

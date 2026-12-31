@@ -1,86 +1,60 @@
-/* made by alienGraphs | Token telemetry tiles, output tabs, and color-coded diff viewer styles */
+/* made by alienGraphs | Overflow-safe code diff drawer and output tab styles */
 
-/* ===== TELEMETRY STRIP ===== */
-.telemetry-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* ===== DIFF DRAWER ===== */
+.diff-drawer {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
 }
 
-@media (min-width: 640px) {
-  .telemetry-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.metric-tile {
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 8px 10px;
-}
-
-.metric-label {
-  font-size: 11px;
-  color: var(--ink-muted);
-  display: block;
-}
-
-.metric-value {
-  font-family: var(--font-mono);
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ink-primary);
-}
-
-.metric-value.good {
-  color: var(--accent-emerald);
-}
-
-.metric-value.warn {
-  color: var(--accent-amber);
-}
-
-/* ===== OUTPUT TABS & DIFF FRAME ===== */
 .output-tabs {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .tab-group {
   display: inline-flex;
-  gap: 6px;
+  gap: 5px;
 }
 
 .diff-frame {
-  background: #070a10;
+  width: 100%;
+  max-width: 100%;
+  background: #06090f;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  overflow: auto;
-  max-height: 480px;
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 300px;
   font-family: var(--font-mono);
-  font-size: 12.5px;
-  line-height: 1.55;
+  font-size: 11.5px;
+  line-height: 1.5;
 }
 
 .diff-line {
   display: grid;
-  grid-template-columns: 36px 20px minmax(0, 1fr);
-  padding: 1px 10px;
-  white-space: pre;
+  grid-template-columns: 28px 16px minmax(0, 1fr);
+  padding: 1px 8px;
+}
+
+.diff-code {
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .diff-line.added {
-  background: rgba(52, 211, 153, 0.14);
+  background: rgba(34, 197, 94, 0.14);
   color: #bbf7d0;
 }
 
 .diff-line.removed {
-  background: rgba(251, 113, 133, 0.16);
-  color: #fecdd3;
+  background: rgba(239, 68, 68, 0.16);
+  color: #fecaca;
 }
 
 .diff-line.equal {
@@ -91,19 +65,19 @@
   color: var(--ink-muted);
   user-select: none;
   text-align: right;
-  padding-right: 8px;
+  padding-right: 6px;
 }
 
 .code-pre {
   margin: 0;
-  padding: 12px;
+  padding: 10px;
   white-space: pre-wrap;
   word-break: break-word;
   color: #e2e8f0;
 }
 
 .impact-callout {
-  font-size: 13px;
+  font-size: 12.5px;
   color: #bae6fd;
   background: rgba(56, 189, 248, 0.09);
   border: 1px solid rgba(56, 189, 248, 0.28);

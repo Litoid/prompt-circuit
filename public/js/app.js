@@ -1,38 +1,49 @@
-// made by alienGraphs | PromptCircuit frontend controller managing state, events, and live circuit re-runs
+// made by alienGraphs | PromptCircuit controller managing 0-token live pre-flight and Live Mind playback
 
+import { handleClickAction, syncLiveState } from './actions.js';
 import { analyzeCircuit, fetchHealth, runCircuitDiff } from './api.js';
 import { renderVerticalCircuit } from './circuitView.js';
 import { renderDiffOutput } from './diffView.js';
 import { esc } from './escape.js';
 import { icon } from './icons.js';
+import { runLiveHeuristic } from './liveHeuristic.js';
+import { renderMindFlow } from './mindFlowView.js';
 import { renderFileModal, renderKeyModal } from './modals.js';
 import { STARTER_PRESETS } from './presets.js';
-import { renderComposer, renderTopBar } from './shellView.js';
+import { renderComposer, renderDensityBar, renderMainTabs, renderTopBar } from './shellView.js';
 
-// ===== APPLICATION STATE =====
+// ===== STATE INITIALIZATION =====
+const initialPreset = STARTER_PRESETS[2];
+const initialLive = runLiveHeuristic(initialPreset.prompt, initialPreset.files);
+
 const state = {
-  targetApp: 'gemini',
   runtimeMode: 'simulation',
   byokKey: '',
-  prompt: STARTER_PRESETS[0].prompt,
-  files: STARTER_PRESETS[0].files.map((f) => ({ ...f })),
-  nodes: [],
+  mainTab: 'preflight',
+  prompt: initialPreset.prompt,
+  files: initialPreset.files.map((f) => ({ ...f })),
+  nodes: initialLive.nodes,
+  density: initialLive.density,
+  rawTokens: initialLive.rawTokens,
+  isLiveHeuristic: true,
   expandedId: null,
   refinedPrompt: '',
-  optimizationNote: '',
-  analysisTelemetry: null,
   baselineCode: '',
   baselineTokens: 0,
   runResult: null,
+  activeStepIndex: 0,
+  selectedStepId: null,
+  isPlaying: false,
+  showDiff: false,
+  outputTab: 'diff',
   isBusy: false,
   errorMsg: '',
-  mobilePane: 'circuit',
-  outputTab: 'diff',
   modal: null,
   copiedPrompt: false,
   copiedOutput: false,
 };
 
+let playbackTimer = null;
 const rootEl = document.getElementById('app');
 
 // ===== RENDER SHELL =====
@@ -56,55 +67,54 @@ function render() {
         : '';
 
   rootEl.innerHTML = `
-    ${renderTopBar({ targetApp: state.targetApp, runtimeMode: state.runtimeMode, byokKey: state.byokKey })}
+    ${renderTopBar({ runtimeMode: state.runtimeMode, byokKey: state.byokKey })}
     ${errorBanner}
-    <div class="mobile-nav">
-      <button
-        type="button"
-        class="elastic-btn ${state.mobilePane === 'circuit' ? 'primary' : ''}"
-        data-action="set-mobile-pane"
-        data-pane="circuit"
-      >
-        ${icon('cpu', 16)}
-        <span>Circuit</span>
-      </button>
-      <button
-        type="button"
-        class="elastic-btn ${state.mobilePane === 'output' ? 'primary' : ''}"
-        data-action="set-mobile-pane"
-        data-pane="output"
-      >
-        ${icon('diff', 16)}
-        <span>Diff &amp; Tokens</span>
-      </button>
-    </div>
+    ${renderMainTabs(state.mainTab)}
 
     <main class="workspace-grid">
-      <div class="panel-card ${state.mobilePane === 'output' ? 'mobile-hidden' : ''}">
+      <div class="panel-card ${state.mainTab === 'mind' ? 'mobile-hidden' : ''}">
         ${renderComposer({
           prompt: state.prompt,
           files: state.files,
           isBusy: state.isBusy,
           copiedPrompt: state.copiedPrompt,
+          hasRefined: Boolean(state.refinedPrompt && state.refinedPrompt !== state.prompt),
         })}
-        ${renderVerticalCircuit({
-          nodes: state.nodes,
-          expandedId: state.expandedId,
-          isBusy: state.isBusy,
-        })}
+        <div id="live-density-slot">
+          ${renderDensityBar({
+            density: state.density,
+            rawTokens: state.rawTokens,
+            isLiveHeuristic: state.isLiveHeuristic,
+          })}
+        </div>
+        <div id="live-circuit-slot">
+          ${renderVerticalCircuit({
+            nodes: state.nodes,
+            expandedId: state.expandedId,
+            isBusy: state.isBusy,
+          })}
+        </div>
       </div>
 
-      <div class="panel-card ${state.mobilePane === 'circuit' ? 'mobile-hidden' : ''}">
-        ${renderDiffOutput({
+      <div class="panel-card ${state.mainTab === 'preflight' ? 'mobile-hidden' : ''}">
+        ${renderMindFlow({
           runResult: state.runResult,
-          refinedPrompt: state.refinedPrompt,
-          optimizationNote: state.optimizationNote,
-          targetApp: state.targetApp,
-          activeTab: state.outputTab,
+          activeStepIndex: state.activeStepIndex,
+          isPlaying: state.isPlaying,
+          selectedStepId: state.selectedStepId,
+          showDiff: state.showDiff,
           isBusy: state.isBusy,
-          copiedOutput: state.copiedOutput,
-          fallbackTelemetry: state.analysisTelemetry,
         })}
+        ${
+          state.showDiff && state.runResult
+            ? renderDiffOutput({
+                runResult: state.runResult,
+                refinedPrompt: state.refinedPrompt,
+                activeTab: state.outputTab,
+                copiedOutput: state.copiedOutput,
+              })
+            : ''
+        }
       </div>
     </main>
 
@@ -112,7 +122,60 @@ function render() {
   `;
 }
 
-// ===== ASYNC CIRCUIT FLOWS =====
+function updateLiveSlotsOnly() {
+  syncLiveState(state);
+  const densitySlot = document.getElementById('live-density-slot');
+  const circuitSlot = document.getElementById('live-circuit-slot');
+  if (densitySlot) {
+    densitySlot.innerHTML = renderDensityBar({
+      density: state.density,
+      rawTokens: state.rawTokens,
+      isLiveHeuristic: true,
+    });
+  }
+  if (circuitSlot) {
+    circuitSlot.innerHTML = renderVerticalCircuit({
+      nodes: state.nodes,
+      expandedId: state.expandedId,
+      isBusy: state.isBusy,
+    });
+  }
+}
+
+// ===== PLAYBACK ENGINE =====
+function stopPlayback() {
+  if (playbackTimer) {
+    window.clearInterval(playbackTimer);
+    playbackTimer = null;
+  }
+  state.isPlaying = false;
+}
+
+function startPlayback(fromStart = false) {
+  const total = state.runResult?.mindFlow?.length || 0;
+  if (!total) return;
+  stopPlayback();
+  if (fromStart || state.activeStepIndex >= total - 1) {
+    state.activeStepIndex = 0;
+    state.selectedStepId = state.runResult.mindFlow[0]?.id || null;
+  }
+  state.isPlaying = true;
+  render();
+
+  playbackTimer = window.setInterval(() => {
+    const steps = state.runResult?.mindFlow || [];
+    if (state.activeStepIndex >= steps.length - 1) {
+      stopPlayback();
+      render();
+      return;
+    }
+    state.activeStepIndex += 1;
+    state.selectedStepId = steps[state.activeStepIndex]?.id || null;
+    render();
+  }, 750);
+}
+
+// ===== API ACTIONS =====
 async function syncHealth() {
   try {
     const h = await fetchHealth(state.byokKey);
@@ -123,66 +186,62 @@ async function syncHealth() {
   render();
 }
 
-async function traceAndRun() {
-  const activePrompt = state.prompt.trim();
-  if (!activePrompt) return;
+async function runDeepAnalyze() {
+  if (!state.prompt.trim()) return;
   state.isBusy = true;
   state.errorMsg = '';
   render();
-
   try {
     const analyzed = await analyzeCircuit({
-      prompt: activePrompt,
+      prompt: state.prompt.trim(),
       files: state.files,
-      targetApp: state.targetApp,
+      targetApp: 'gemini',
       byokKey: state.byokKey,
     });
     state.runtimeMode = analyzed.runtimeMode;
     state.nodes = analyzed.nodes;
-    state.refinedPrompt = analyzed.refinedPrompt;
-    state.optimizationNote = analyzed.optimizationNote;
-    state.analysisTelemetry = analyzed.telemetry;
-
-    const executed = await runCircuitDiff({
-      prompt: activePrompt,
-      files: state.files,
-      nodes: analyzed.nodes,
-      targetApp: state.targetApp,
-      baselineCode: '',
-      baselineTokens: 0,
-      byokKey: state.byokKey,
-    });
-    state.baselineCode = executed.code;
-    state.baselineTokens = executed.telemetry.totalTokens;
-    state.runResult = executed;
+    state.density = analyzed.density || state.density;
+    state.rawTokens = analyzed.rawPromptTokens || state.rawTokens;
+    state.refinedPrompt = analyzed.refinedPrompt || '';
+    state.isLiveHeuristic = false;
   } catch (err) {
-    state.errorMsg = err instanceof Error ? err.message : 'Unable to trace prompt circuit.';
+    state.errorMsg = err instanceof Error ? err.message : 'Unable to run AI check.';
   } finally {
     state.isBusy = false;
     render();
   }
 }
 
-async function rerunNodes(nextNodes) {
-  state.nodes = nextNodes;
+async function runLiveMind(overrideNodes) {
+  if (!state.prompt.trim()) return;
+  const activeNodes = overrideNodes || state.nodes;
   state.isBusy = true;
   state.errorMsg = '';
+  state.mainTab = 'mind';
+  stopPlayback();
   render();
 
   try {
     const executed = await runCircuitDiff({
-      prompt: state.prompt,
+      prompt: state.prompt.trim(),
       files: state.files,
-      nodes: nextNodes,
-      targetApp: state.targetApp,
+      nodes: activeNodes,
+      targetApp: 'gemini',
       baselineCode: state.baselineCode,
       baselineTokens: state.baselineTokens,
       byokKey: state.byokKey,
     });
     state.runtimeMode = executed.runtimeMode;
+    if (!state.baselineCode) {
+      state.baselineCode = executed.code;
+      state.baselineTokens = executed.telemetry.totalTokens;
+    }
     state.runResult = executed;
+    state.isBusy = false;
+    startPlayback(true);
+    return;
   } catch (err) {
-    state.errorMsg = err instanceof Error ? err.message : 'Unable to re-run circuit.';
+    state.errorMsg = err instanceof Error ? err.message : 'Unable to run Live Mind.';
   } finally {
     state.isBusy = false;
     render();
@@ -198,7 +257,7 @@ async function copyText(text, field) {
     window.setTimeout(() => {
       state[field] = false;
       render();
-    }, 1500);
+    }, 1400);
   } catch {
     state[field] = false;
   }
@@ -209,6 +268,7 @@ rootEl.addEventListener('input', (event) => {
   const target = event.target;
   if (target.id === 'prompt-textarea') {
     state.prompt = target.value;
+    updateLiveSlotsOnly();
     return;
   }
   if (target.dataset?.action === 'edit-node-detail') {
@@ -220,82 +280,18 @@ rootEl.addEventListener('input', (event) => {
 rootEl.addEventListener('click', (event) => {
   const btn = event.target.closest('[data-action]');
   if (!btn) return;
-  const action = btn.dataset.action;
-
-  if (action === 'set-target') {
-    state.targetApp = btn.dataset.target;
-    render();
-  } else if (action === 'set-mobile-pane') {
-    state.mobilePane = btn.dataset.pane;
-    render();
-  } else if (action === 'set-output-tab') {
-    state.outputTab = btn.dataset.tab;
-    render();
-  } else if (action === 'open-file-modal') {
-    state.modal = 'file';
-    render();
-  } else if (action === 'open-key-modal') {
-    state.modal = 'key';
-    render();
-  } else if (action === 'close-modal') {
-    state.modal = null;
-    render();
-  } else if (action === 'clear-key') {
-    state.byokKey = '';
-    state.modal = null;
-    void syncHealth();
-  } else if (action === 'dismiss-error') {
-    state.errorMsg = '';
-    render();
-  } else if (action === 'remove-file') {
-    state.files = state.files.filter((f) => f.id !== btn.dataset.fileId);
-    render();
-  } else if (action === 'apply-preset') {
-    const preset = STARTER_PRESETS.find((p) => p.id === btn.dataset.presetId);
-    if (!preset) return;
-    state.targetApp = preset.targetApp;
-    state.prompt = preset.prompt;
-    state.files = preset.files.map((f) => ({ ...f }));
-    void traceAndRun();
-  } else if (action === 'trace-circuit') {
-    void traceAndRun();
-  } else if (action === 'expand-node') {
-    const id = btn.dataset.nodeId;
-    state.expandedId = state.expandedId === id ? null : id;
-    render();
-  } else if (action === 'toggle-node') {
-    const id = btn.dataset.nodeId;
-    const nextNodes = state.nodes.map((n) => (n.id === id ? { ...n, enabled: !n.enabled } : n));
-    void rerunNodes(nextNodes);
-  } else if (action === 'apply-suggestion') {
-    const id = btn.dataset.nodeId;
-    const nextNodes = state.nodes.map((n) =>
-      n.id === id
-        ? { ...n, detail: `${n.detail}\n${n.suggestion}`.trim(), health: 'strong', enabled: true }
-        : n
-    );
-    void rerunNodes(nextNodes);
-  } else if (action === 'pin-baseline' && state.runResult) {
-    state.baselineCode = state.runResult.code;
-    state.baselineTokens = state.runResult.telemetry.totalTokens;
-    const lines = state.runResult.code.split('\n');
-    state.runResult = {
-      ...state.runResult,
-      diff: {
-        lines: lines.map((text, idx) => ({ type: 'equal', oldLine: idx + 1, newLine: idx + 1, text })),
-        stats: { addedCount: 0, removedCount: 0, unchangedCount: lines.length, changedPercent: 0 },
-      },
-    };
-    render();
-  } else if (action === 'copy-preflight') {
-    void copyText(state.refinedPrompt || state.prompt, 'copiedPrompt');
-  } else if (action === 'copy-output') {
-    const text =
-      state.outputTab === 'preflight'
-        ? state.runResult?.compiledPrompt || state.refinedPrompt
-        : state.runResult?.code || '';
-    void copyText(text, 'copiedOutput');
-  }
+  handleClickAction({
+    action: btn.dataset.action,
+    btn,
+    state,
+    render,
+    syncHealth,
+    runDeepAnalyze,
+    runLiveMind,
+    startPlayback,
+    stopPlayback,
+    copyText,
+  });
 });
 
 rootEl.addEventListener('submit', (event) => {
@@ -307,6 +303,7 @@ rootEl.addEventListener('submit', (event) => {
     const name = String(data.get('filename') || 'snippet.ts').trim();
     if (content) {
       state.files.push({ id: `file-${Date.now()}`, name, content });
+      syncLiveState(state);
     }
     state.modal = null;
     render();

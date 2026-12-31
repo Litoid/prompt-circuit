@@ -1,0 +1,219 @@
+/* made by alienGraphs | Tab 2 Live Mind animated SVG flow diagram and thought peek styles */
+
+/* ===== EMPTY STATE ===== */
+.mind-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 28px 14px;
+}
+
+.mind-empty-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  display: grid;
+  place-items: center;
+}
+
+.mind-empty p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-secondary);
+  max-width: 320px;
+}
+
+/* ===== MIND TOOLBAR ===== */
+.mind-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.mind-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mind-controls,
+.mind-stats-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mind-counter {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.mini-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-secondary);
+}
+
+.mini-pill.good {
+  color: #86efac;
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+/* ===== VISUAL FLOW CANVAS ===== */
+.mind-canvas {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 8px;
+  border-radius: var(--radius-md);
+  background: radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.08), transparent 65%), #070b12;
+  border: 1px solid var(--border-subtle);
+  width: 100%;
+  min-width: 0;
+}
+
+.mind-wire {
+  height: 18px;
+  display: flex;
+  justify-content: center;
+}
+
+.mind-fork-svg {
+  width: 100%;
+  max-width: 280px;
+  height: 22px;
+}
+
+.mind-fork-svg svg {
+  width: 100%;
+  height: 100%;
+}
+
+.mind-branch-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 340px;
+}
+
+.mind-node {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  max-width: 260px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: transform 200ms var(--spring), opacity 200ms ease, box-shadow 200ms ease;
+}
+
+.mind-branch-row .mind-node {
+  max-width: none;
+}
+
+.mind-node:active {
+  transform: scale(0.94);
+}
+
+.mind-node.dimmed {
+  opacity: 0.35;
+}
+
+.mind-node.pruned {
+  border-style: dashed;
+  opacity: 0.65;
+}
+
+.mind-node.selected {
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.55);
+}
+
+.mind-node.pulse-now {
+  animation: nodePulse 1.2s ease-in-out infinite;
+}
+
+@keyframes nodePulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45); }
+  50% { box-shadow: 0 0 16px rgba(56, 189, 248, 0.45); }
+}
+
+.mind-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.mind-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mind-tok {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+/* ===== COMPACT THOUGHT PEEK ===== */
+.thought-peek {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  border-left-width: 4px;
+  background: var(--bg-input);
+  padding: 8px 10px;
+}
+
+.thought-peek.state-green { border-left-color: var(--c-green); }
+.thought-peek.state-yellow { border-left-color: var(--c-yellow); }
+.thought-peek.state-red { border-left-color: var(--c-red); }
+.thought-peek.state-gray { border-left-color: var(--c-gray); }
+
+.thought-peek-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+
+.thought-peek-head span {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.thought-peek p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}

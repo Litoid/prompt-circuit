@@ -1,42 +1,56 @@
-// made by alienGraphs | Vertical circuit bus renderer with animated SVG traces and disconnect switches
+// made by alienGraphs | 4-color visual vertical circuit renderer (Green, Yellow, Red, Gray)
 
 import { esc } from './escape.js';
 import { icon } from './icons.js';
 
 const STAGE_META = {
-  intent: { label: 'Intent', iconName: 'target' },
+  intent: { label: 'Goal', iconName: 'target' },
   context: { label: 'Context', iconName: 'folder' },
-  constraints: { label: 'Constraints', iconName: 'shield' },
-  tools: { label: 'Tool / Files', iconName: 'wrench' },
-  output: { label: 'Code Diff', iconName: 'code' },
+  constraints: { label: 'Limits', iconName: 'shield' },
+  tools: { label: 'Scope', iconName: 'wrench' },
+  output: { label: 'Output', iconName: 'code' },
 };
 
-// ===== CIRCUIT RENDERER =====
+const STATE_LABELS = {
+  green: 'OK',
+  yellow: 'Fix',
+  red: 'Bad',
+  gray: 'Missing',
+};
+
+// ===== VERTICAL CIRCUIT RENDERER =====
 export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
+  const legend = `
+    <div class="color-legend" aria-label="Block color guide">
+      <span><i class="dot-green"></i>OK</span>
+      <span><i class="dot-yellow"></i>Warn</span>
+      <span><i class="dot-red"></i>Bad</span>
+      <span><i class="dot-gray"></i>Missing</span>
+    </div>
+  `;
+
   if (!nodes.length) {
-    return `
-      <div class="impact-callout">
-        Tap <strong>Trace Circuit</strong> or pick a starter chip to illuminate the 5-stage prompt flow.
-      </div>
-    `;
+    return `${legend}<div class="impact-callout">Start typing to light up the 5-block circuit at 0 tokens.</div>`;
   }
 
   const blocks = nodes
     .map((node, index) => {
       const meta = STAGE_META[node.stage] || STAGE_META.intent;
+      const health = ['green', 'yellow', 'red', 'gray'].includes(node.health) ? node.health : 'gray';
       const isExpanded = expandedId === node.id;
       const nextNode = nodes[index + 1];
-      const wireActive = node.enabled && (!nextNode || nextNode.enabled);
+      const wireActive = node.enabled && health !== 'gray' && (!nextNode || (nextNode.enabled && nextNode.health !== 'gray'));
 
       const drawerHtml = isExpanded
         ? `
           <div class="node-drawer">
             <textarea
               class="code-textarea"
-              rows="3"
+              rows="2"
               data-action="edit-node-detail"
               data-node-id="${esc(node.id)}"
               aria-label="${esc(node.title)} detail"
+              placeholder="Add concise ${esc(meta.label.toLowerCase())}..."
             >${esc(node.detail)}</textarea>
             ${
               node.suggestion
@@ -45,13 +59,13 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
                     <span>${esc(node.suggestion)}</span>
                     <button
                       type="button"
-                      class="elastic-btn"
+                      class="elastic-btn compact-btn"
                       data-action="apply-suggestion"
                       data-node-id="${esc(node.id)}"
                       ${isBusy ? 'disabled' : ''}
                     >
-                      ${icon('wand', 14)}
-                      <span>Apply</span>
+                      ${icon('wand', 13)}
+                      <span>Fix</span>
                     </button>
                   </div>
                 `
@@ -65,27 +79,23 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
         index < nodes.length - 1
           ? `
             <div class="wire-segment" aria-hidden="true">
-              <svg class="wire-svg" viewBox="0 0 64 28">
+              <svg class="wire-svg" viewBox="0 0 40 20">
                 <line
-                  x1="32" y1="0" x2="32" y2="28"
-                  class="${wireActive ? 'wire-active' : 'wire-bypassed'}"
+                  x1="20" y1="0" x2="20" y2="20"
+                  class="${wireActive ? `wire-active wire-${health}` : 'wire-bypassed'}"
                 />
-                <circle
-                  cx="32" cy="14"
-                  r="${wireActive ? '3.5' : '2.5'}"
-                  fill="${wireActive ? '#38bdf8' : '#475569'}"
-                />
+                <circle cx="20" cy="10" r="2.8" class="wire-dot-${wireActive ? health : 'gray'}" />
               </svg>
             </div>
           `
           : '';
 
       return `
-        <div>
-          <article class="circuit-node ${node.enabled ? 'energized' : 'bypassed'}">
+        <div class="circuit-item">
+          <article class="circuit-node state-${health} ${node.enabled ? 'energized' : 'bypassed'}">
             <div class="node-header">
-              <div class="node-icon-box" aria-hidden="true">
-                ${icon(meta.iconName, 17)}
+              <div class="node-icon-box icon-${health}" aria-hidden="true">
+                ${icon(meta.iconName, 16)}
               </div>
 
               <div
@@ -96,25 +106,23 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
                 data-node-id="${esc(node.id)}"
               >
                 <div class="node-title-row">
-                  <span class="node-stage-tag">${esc(meta.label)}</span>
-                  <span class="health-pill ${esc(node.health)}">${esc(node.health)}</span>
-                  <span class="tok-pill">~${Number(node.tokenWeight) || 0}t</span>
-                  ${icon(isExpanded ? 'chevronUp' : 'chevronDown', 14)}
+                  <span class="node-title">${esc(meta.label)}</span>
+                  <span class="health-pill pill-${health}">${STATE_LABELS[health]}</span>
+                  <span class="tok-pill">${Number(node.tokenWeight) || 0}t</span>
                 </div>
-                <div class="node-title">${esc(node.title)}</div>
                 <p class="node-summary">${esc(node.summary)}</p>
               </div>
 
               <button
                 type="button"
-                class="power-toggle ${node.enabled ? '' : 'off'}"
+                class="power-toggle ${node.enabled ? `toggle-${health}` : 'off'}"
                 data-action="toggle-node"
                 data-node-id="${esc(node.id)}"
                 ${isBusy ? 'disabled' : ''}
-                aria-label="${node.enabled ? 'Disconnect' : 'Reconnect'} ${esc(node.title)}"
-                title="${node.enabled ? 'Disconnect block & see diff shift' : 'Reconnect block'}"
+                aria-label="${node.enabled ? 'Disconnect' : 'Reconnect'} ${esc(meta.label)}"
+                title="${node.enabled ? 'Disconnect block' : 'Enable block'}"
               >
-                ${icon('power', 17)}
+                ${icon('power', 16)}
               </button>
             </div>
             ${drawerHtml}
@@ -125,5 +133,5 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
     })
     .join('');
 
-  return `<section class="circuit-stack" aria-label="Interactive prompt circuit">${blocks}</section>`;
+  return `${legend}<section class="circuit-stack" aria-label="Prompt completeness circuit">${blocks}</section>`;
 }

@@ -88,7 +88,7 @@ export function computeTokenTelemetry({
   const totalTokens = safeInput + safeOutput;
 
   const weakOrMissingCount = nodes.filter(
-    (node) => node.health === 'weak' || node.health === 'missing'
+    (node) => ['weak', 'missing', 'yellow', 'red', 'gray'].includes(node.health)
   ).length;
   const bypassedCount = nodes.filter((node) => !node.enabled).length;
   const activeCount = nodes.filter((node) => node.enabled).length;
