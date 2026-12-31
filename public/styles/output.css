@@ -25,7 +25,7 @@
 .diff-frame {
   width: 100%;
   max-width: 100%;
-  background: #050b0e;
+  background: #040916;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   overflow-x: auto;
@@ -48,8 +48,8 @@
 }
 
 .diff-line.added {
-  background: rgba(52, 234, 176, 0.12);
-  color: #bbf7e4;
+  background: rgba(56, 217, 245, 0.12);
+  color: #c2f2ff;
 }
 
 .diff-line.removed {
@@ -58,7 +58,7 @@
 }
 
 .diff-line.equal {
-  color: #cbd5e1;
+  color: var(--ink-secondary);
 }
 
 .diff-ln {

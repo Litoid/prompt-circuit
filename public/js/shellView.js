@@ -123,15 +123,15 @@ export function renderComposer({ prompt, files, isBusy, copiedPrompt, canCompres
       >${esc(prompt)}</textarea>
       <div class="files-strip">
         ${filePills}
-        <button type="button" class="elastic-btn compact-btn" data-action="open-file-modal">
-          ${icon('filePlus', 13)}
-          <span>File</span>
+        <button type="button" class="elastic-btn" data-action="open-file-modal">
+          ${icon('filePlus', 15)}
+          <span>Attach File</span>
         </button>
         ${
           canCompress
             ? `
-              <button type="button" class="elastic-btn compact-btn primary" data-action="apply-compressed" title="Tighten wordy prompt into concise Green form">
-                ${icon('compress', 13)}
+              <button type="button" class="elastic-btn primary" data-action="apply-compressed" title="Tighten wordy prompt into concise form">
+                ${icon('compress', 15)}
                 <span>Compress</span>
               </button>
             `
