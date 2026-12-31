@@ -1,4 +1,4 @@
-// made by alienGraphs | Browser API client for PromptCircuit backend routes
+// made by alienGraphs | Browser API client for VisualPrompter backend routes
 
 // ===== HTTP HELPERS =====
 function buildHeaders(byokKey) {
@@ -23,11 +23,20 @@ export async function fetchHealth(byokKey) {
   return parseJson(res);
 }
 
-export async function analyzeCircuit({ prompt, files, targetApp, byokKey }) {
+export async function analyzeCircuit({ prompt, files, byokKey }) {
   const res = await fetch('/api/analyze', {
     method: 'POST',
     headers: buildHeaders(byokKey),
-    body: JSON.stringify({ prompt, files, targetApp }),
+    body: JSON.stringify({ prompt, files }),
+  });
+  return parseJson(res);
+}
+
+export async function rephrasePrompt({ prompt, files, byokKey }) {
+  const res = await fetch('/api/rephrase', {
+    method: 'POST',
+    headers: buildHeaders(byokKey),
+    body: JSON.stringify({ prompt, files }),
   });
   return parseJson(res);
 }
@@ -36,7 +45,6 @@ export async function runCircuitDiff({
   prompt,
   files,
   nodes,
-  targetApp,
   baselineCode,
   baselineTokens,
   byokKey,
@@ -48,7 +56,6 @@ export async function runCircuitDiff({
       prompt,
       files,
       nodes,
-      targetApp,
       baselineCode,
       baselineTokens,
     }),

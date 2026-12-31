@@ -1,45 +1,38 @@
-// made by alienGraphs | Deterministic preview fallback with strict prompt compression and mind-flow graph
+// made by alienGraphs | Deterministic preview fallback with executable fix actions, rephrase, and mind-flow graph
 
 import { estimateTextTokens } from './diffEngine.mjs';
 
-// ===== PROMPT COMPRESSOR & COMPILER =====
+// ===== PROMPT REPHRASER & COMPILER =====
 const FILLER_REGEX =
-  /\b(okay|so yeah|actually|basically|really|just|kind of|sort of|you know|like|very|pretty much|literally|stuff|things|maybe|um|uh)\b/gi;
+  /\b(okay|so yeah|actually|basically|really|just|kind of|sort of|you know|like|very|pretty much|literally|stuff|things|maybe|um|uh|here's the idea)\b/gi;
 
-export function compressPromptText(prompt = '') {
+export function rephrasePromptFallback(prompt = '') {
   const original = String(prompt || '').trim();
   if (!original) return '';
 
-  let tightened = original
+  const cleaned = original
     .replace(/^(intent|context|constraints|tools|output)\s*:\s*/gim, '')
     .replace(FILLER_REGEX, ' ')
-    .replace(/\b(i want this app to|i want to|please can you|could you please)\b/gi, '')
+    .replace(/\b(lets make|let's make|i want this app to|i want to|please can you|could you please)\b/gi, 'Build')
     .replace(/\s*,\s*,+/g, ',')
     .replace(/\s+/g, ' ')
     .replace(/^\s*[,.;:-]+\s*/, '')
     .trim();
 
-  const words = tightened.split(/\s+/).filter(Boolean);
-  if (words.length > 42) {
-    tightened = `${words.slice(0, 38).join(' ').replace(/[,;:-]+$/, '')}.`;
-  }
+  if (!cleaned) return original;
+  const sentences = cleaned
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 
-  if (tightened) {
-    tightened = tightened[0].toUpperCase() + tightened.slice(1);
-  }
-
-  const origWords = original.split(/\s+/).filter(Boolean).length;
-  const nextWords = tightened.split(/\s+/).filter(Boolean).length;
-  if (!tightened || nextWords >= origWords || estimateTextTokens(tightened) >= estimateTextTokens(original)) {
-    return original;
-  }
-  return tightened;
+  // Preserve essence across first 2 information-dense sentences without mid-word truncation
+  const compact = sentences.slice(0, 2).join(' ');
+  const formatted = compact ? compact[0].toUpperCase() + compact.slice(1) : original;
+  return estimateTextTokens(formatted) < estimateTextTokens(original) ? formatted : original;
 }
 
 export function compilePromptFromCircuit({ prompt, files = [], activeNodes = [] }) {
-  const base = compressPromptText(prompt);
-  const disabledStages = activeNodes.filter((n) => !n.enabled).map((n) => n.stage);
-  if (!disabledStages.length && !files.length) return base;
+  const base = String(prompt || '').trim();
   const fileLine =
     files.length && activeNodes.some((n) => n.stage === 'context' && n.enabled)
       ? `\nFiles: ${files.map((f) => f.name).join(', ')}`
@@ -53,11 +46,14 @@ export function evaluateSignalDensity(prompt = '') {
   const wordCount = words.length;
   const fillerCount = (prompt.match(FILLER_REGEX) || []).length;
 
+  if (wordCount === 0) {
+    return { verdict: 'empty', status: 'gray', label: 'Empty prompt', wordCount: 0, fillerCount: 0, score: 0 };
+  }
   if (wordCount < 6) {
     return {
       verdict: 'too_short',
       status: 'red',
-      label: `Too short (${wordCount}w) — forces guessing`,
+      label: `Too short (${wordCount}w)`,
       wordCount,
       fillerCount,
       score: 26,
@@ -67,7 +63,7 @@ export function evaluateSignalDensity(prompt = '') {
     return {
       verdict: 'too_wordy',
       status: 'red',
-      label: `Bloated (${wordCount}w) — trim to save tokens`,
+      label: `Wordy (${wordCount}w) — try Rephrase`,
       wordCount,
       fillerCount,
       score: 42,
@@ -77,7 +73,7 @@ export function evaluateSignalDensity(prompt = '') {
     return {
       verdict: 'verbose',
       status: 'yellow',
-      label: `Wordy (${wordCount}w) — can tighten`,
+      label: `Can tighten (${wordCount}w)`,
       wordCount,
       fillerCount,
       score: 68,
@@ -93,7 +89,7 @@ export function evaluateSignalDensity(prompt = '') {
   };
 }
 
-// ===== SIMULATION ANALYSIS (4-STATE: GREEN / YELLOW / RED / GRAY) =====
+// ===== SIMULATION ANALYSIS WITH EXECUTABLE FIX ACTIONS =====
 export function buildSimulationAnalysis({ prompt, files, defaultModel, thinkingLevel = 'low' }) {
   const lower = prompt.toLowerCase();
   const density = evaluateSignalDensity(prompt);
@@ -104,6 +100,12 @@ export function buildSimulationAnalysis({ prompt, files, defaultModel, thinkingL
   const hasOutputFormat = /(json|diff|table|graph|svg|component|code|function|return|ui|tab|card|list)/.test(lower);
   const fileNames = files.map((f) => f.name).join(', ');
 
+  // Detect obviously unrelated attached file (e.g. requireSession.ts attached to a non-auth prompt)
+  const unusedFile = files.find((f) => {
+    const stem = f.name.replace(/\.[^.]+$/, '').split('/').pop().toLowerCase();
+    return stem.length > 3 && !lower.includes(stem) && !/(auth|jwt|session|token|middleware|login)/.test(lower) && /session|auth/.test(stem);
+  });
+
   const intentHealth = !prompt.trim()
     ? 'gray'
     : density.verdict === 'too_short' || density.verdict === 'too_wordy'
@@ -112,18 +114,17 @@ export function buildSimulationAnalysis({ prompt, files, defaultModel, thinkingL
         ? 'green'
         : 'yellow';
 
-  const contextHealth = hasFiles
-    ? 'green'
-    : /(this|that|it|the app|the code)/.test(lower)
-      ? 'yellow'
-      : 'gray';
+  const contextHealth = unusedFile
+    ? 'yellow'
+    : hasFiles
+      ? 'green'
+      : /(this|that|it|the app|the code)/.test(lower)
+        ? 'yellow'
+        : 'gray';
 
   const constraintsHealth = hasConstraints ? 'green' : density.wordCount < 6 ? 'red' : 'gray';
   const toolsHealth = hasTools ? 'green' : 'gray';
   const outputHealth = hasOutputFormat ? 'green' : 'yellow';
-
-  const compressedPrompt = compressPromptText(prompt);
-  const canCompress = compressedPrompt !== prompt.trim() && density.status !== 'green';
 
   const nodes = [
     {
@@ -134,13 +135,20 @@ export function buildSimulationAnalysis({ prompt, files, defaultModel, thinkingL
         intentHealth === 'red'
           ? density.verdict === 'too_short'
             ? 'Too vague (2-5 words)'
-            : `Wordy (${density.wordCount}w) — tap Compress`
+            : `Wordy (${density.wordCount}w) — rephrase`
           : intentHealth === 'green'
             ? 'Clear goal'
             : 'Clarify exact action',
-      detail: compressedPrompt,
+      detail: prompt.trim(),
       health: intentHealth,
-      suggestion: 'State target + desired outcome in 1 concise sentence.',
+      suggestion:
+        density.verdict === 'too_wordy'
+          ? 'Rephrase to keep full meaning in fewer tokens.'
+          : 'Clarify target outcome and success criteria.',
+      fixAction:
+        density.verdict === 'too_wordy'
+          ? { type: 'rephrase', text: '' }
+          : { type: 'append_clause', text: 'Specify the exact behavior change and expected result.' },
       tokenWeight: Math.max(6, estimateTextTokens(prompt)),
       enabled: true,
     },
@@ -148,10 +156,23 @@ export function buildSimulationAnalysis({ prompt, files, defaultModel, thinkingL
       id: 'node-context',
       stage: 'context',
       title: 'Context',
-      summary: hasFiles ? `${files.length} file(s): ${fileNames}` : 'Missing file snippet',
-      detail: hasFiles ? `Ground in ${fileNames}.` : '',
+      summary: unusedFile
+        ? `${unusedFile.name} looks unrelated`
+        : hasFiles
+          ? `${files.length} file(s): ${fileNames}`
+          : 'Missing file snippet',
+      detail: unusedFile
+        ? `${unusedFile.name} is attached but not referenced by the prompt.`
+        : hasFiles
+          ? `Grounded in ${fileNames}.`
+          : 'Attach target snippet or schema so AI grounds symbols.',
       health: contextHealth,
-      suggestion: 'Attach target file snippet or schema.',
+      suggestion: unusedFile
+        ? `Remove unrelated ${unusedFile.name} to save tokens.`
+        : 'Attach target file snippet or name the exact module.',
+      fixAction: unusedFile
+        ? { type: 'remove_file', targetFileId: unusedFile.id, targetFileName: unusedFile.name }
+        : { type: 'open_file_modal', text: '' },
       tokenWeight: hasFiles ? files.reduce((acc, f) => acc + estimateTextTokens(f.content), 8) : 0,
       enabled: hasFiles,
     },
@@ -160,9 +181,13 @@ export function buildSimulationAnalysis({ prompt, files, defaultModel, thinkingL
       stage: 'constraints',
       title: 'Limits',
       summary: hasConstraints ? 'Guardrails set' : 'Missing limits',
-      detail: hasConstraints ? 'Strict edge cases and minimal diff.' : '',
+      detail: hasConstraints ? 'Strict edge cases and minimal diff.' : 'No explicit boundaries or failure handling.',
       health: constraintsHealth,
-      suggestion: 'Add error handling and max scope limits.',
+      suggestion: 'Add edge-case guardrails and minimal-diff limit.',
+      fixAction: {
+        type: 'append_clause',
+        text: 'Handle invalid/empty inputs cleanly with minimal diff and no breaking changes.',
+      },
       tokenWeight: hasConstraints ? 22 : 0,
       enabled: hasConstraints,
     },
@@ -171,9 +196,13 @@ export function buildSimulationAnalysis({ prompt, files, defaultModel, thinkingL
       stage: 'tools',
       title: 'Scope',
       summary: hasTools ? 'Target scoped' : 'Missing module/API scope',
-      detail: hasTools ? 'Modify only named functions/endpoints.' : '',
+      detail: hasTools ? 'Modify only named functions/endpoints.' : 'Target file, function, or API boundary not named.',
       health: toolsHealth,
-      suggestion: 'Name exact file, function, or API boundary.',
+      suggestion: 'Scope changes to one concrete function or endpoint.',
+      fixAction: {
+        type: 'append_clause',
+        text: 'Limit edits to the target handler/module and preserve existing exports.',
+      },
       tokenWeight: hasTools ? 18 : 0,
       enabled: hasTools,
     },
@@ -182,9 +211,13 @@ export function buildSimulationAnalysis({ prompt, files, defaultModel, thinkingL
       stage: 'output',
       title: 'Output',
       summary: hasOutputFormat ? 'Format set' : 'Format unspecified',
-      detail: hasOutputFormat ? 'Concise code diff only.' : '',
+      detail: hasOutputFormat ? 'Concise structured output.' : 'No output format specified — risks verbose prose.',
       health: outputHealth,
-      suggestion: 'Request compact diff or runnable snippet.',
+      suggestion: 'Request a concise code diff without filler prose.',
+      fixAction: {
+        type: 'append_clause',
+        text: 'Return only the concise code diff without filler explanation.',
+      },
       tokenWeight: hasOutputFormat ? 14 : 0,
       enabled: true,
     },
@@ -197,17 +230,35 @@ export function buildSimulationAnalysis({ prompt, files, defaultModel, thinkingL
     runtimeMode: 'simulation',
     model: `${defaultModel} (preview)`,
     thinkingLevel,
-    refinedPrompt: canCompress ? compressedPrompt : prompt.trim(),
-    canCompress,
-    optimizationNote: canCompress
-      ? `Can compress from ${density.wordCount}w to ${compressedPrompt.split(/\s+/).length}w.`
-      : density.verdict === 'too_short'
-        ? 'Too short — fill gray/red blocks to avoid blind retries.'
-        : 'Prompt is already concise and well-structured.',
+    optimizationNote: 'Pre-flight analysis ready.',
     density,
     nodes,
     rawPromptTokens,
-    usage: { inputTokens: rawPromptTokens + 28, outputTokens: 120 },
+    usage: { inputTokens: rawPromptTokens + 24, outputTokens: 110 },
+  };
+}
+
+// ===== SIMULATION REPHRASE =====
+export function buildSimulationRephrase({ prompt, defaultModel }) {
+  const beforeTokens = estimateTextTokens(prompt);
+  const rephrasedPrompt = rephrasePromptFallback(prompt);
+  const afterTokens = estimateTextTokens(rephrasedPrompt);
+  const savedTokens = Math.max(0, beforeTokens - afterTokens);
+  const savedPercent = beforeTokens > 0 ? Math.round((savedTokens / beforeTokens) * 100) : 0;
+
+  return {
+    runtimeMode: 'simulation',
+    model: `${defaultModel} (preview)`,
+    thinkingLevel: 'minimal',
+    rephrasedPrompt,
+    beforeTokens,
+    afterTokens,
+    savedTokens,
+    savedPercent,
+    summary:
+      savedTokens > 0
+        ? `Trimmed filler while preserving core intent (-${savedPercent}% tokens).`
+        : 'Prompt is already concise.',
   };
 }
 
@@ -263,7 +314,7 @@ export function buildSimulationExecution({
       tokens: Math.max(10, estimateTextTokens(prompt)),
       thought:
         density.verdict === 'too_wordy'
-          ? `Filtering ${density.fillerCount} filler phrases from ${density.wordCount} words to isolate core goal.`
+          ? `Filtering ${density.fillerCount} filler phrases from ${density.wordCount} words.`
           : 'Extracted primary coding objective cleanly.',
       pruned: false,
     },

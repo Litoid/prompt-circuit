@@ -1,4 +1,4 @@
-// made by alienGraphs | Integration tests for Gemini Helium adaptive thinking, strict compression, and diff shift
+// made by alienGraphs | Integration tests for Gemini Helium Rephrase, executable Fixes, and adaptive thinking
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -8,8 +8,9 @@ import { chooseAdaptiveThinkingLevel, DEFAULT_MODEL } from '../server/geminiClie
 const VALID_COLORS = new Set(['green', 'yellow', 'red', 'gray']);
 
 // ===== HELIUM ADAPTIVE THINKING TESTS =====
-test('defaults to gemini-helium and scales thinkingLevel adaptively between LOW and MEDIUM', () => {
+test('defaults to gemini-helium and scales thinkingLevel across MINIMAL, LOW, and MEDIUM', () => {
   assert.equal(DEFAULT_MODEL, 'gemini-helium');
+  assert.equal(chooseAdaptiveThinkingLevel({ mode: 'rephrase', prompt: 'anything', files: [] }), 'MINIMAL');
   assert.equal(chooseAdaptiveThinkingLevel({ mode: 'analyze', prompt: 'fix auth', files: [] }), 'LOW');
   assert.equal(
     chooseAdaptiveThinkingLevel({
@@ -22,8 +23,8 @@ test('defaults to gemini-helium and scales thinkingLevel adaptively between LOW 
   );
 });
 
-// ===== API ROUTE & COMPRESSION INVARIANT TESTS =====
-test('API compresses bloated prompts without inflating already-concise green prompts', async () => {
+// ===== API ROUTE, REPHRASE & EXECUTABLE FIX TESTS =====
+test('API provides /api/rephrase and executable remove_file / append_clause fixActions', async () => {
   const server = createServer();
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 
@@ -35,49 +36,34 @@ test('API compresses bloated prompts without inflating already-concise green pro
     assert.equal(htmlRes.status, 200);
     assert.ok((await htmlRes.text()).includes('VisualPrompter'));
 
-    const concisePrompt =
-      'Fix expired JWT handling in requireSession to return 401 JSON without stack traces, keep latency under 5ms, and output only the TypeScript diff.';
-    const conciseRes = await fetch(`${base}/api/analyze`, {
+    const analyzeRes = await fetch(`${base}/api/analyze`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        prompt: concisePrompt,
-        files: [{ id: 'f1', name: 'requireSession.ts', content: 'export const x = 1;' }],
+        prompt: 'Build a visual prompt analyzer prototype for the hackathon.',
+        files: [{ id: 'file-auth', name: 'requireSession.ts', content: 'export const jwt = true;' }],
       }),
     });
-    assert.equal(conciseRes.status, 200);
-    const concise = await conciseRes.json();
-    assert.equal(concise.density.status, 'green');
-    assert.equal(concise.canCompress, false);
-    assert.equal(concise.refinedPrompt, concisePrompt);
-    assert.ok(concise.nodes.every((n) => VALID_COLORS.has(n.health)));
+    assert.equal(analyzeRes.status, 200);
+    const analyzed = await analyzeRes.json();
+    assert.ok(analyzed.nodes.every((n) => VALID_COLORS.has(n.health)));
+    const ctxNode = analyzed.nodes.find((n) => n.stage === 'context');
+    assert.equal(ctxNode.health, 'yellow');
+    assert.equal(ctxNode.fixAction.type, 'remove_file');
+    assert.equal(ctxNode.fixAction.targetFileId, 'file-auth');
 
     const bloatedPrompt =
       'Okay so basically I really want this app to actually analyze the prompt and like show blocks and stuff, maybe green if it is good or yellow if there is an error and red if it is pretty bad, you know, because people just write way too many words to say very little and waste tokens actually.';
-    const bloatedRes = await fetch(`${base}/api/analyze`, {
+    const rephraseRes = await fetch(`${base}/api/rephrase`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ prompt: bloatedPrompt, files: [] }),
     });
-    assert.equal(bloatedRes.status, 200);
-    const bloated = await bloatedRes.json();
-    assert.equal(bloated.canCompress, true);
-    assert.ok(bloated.refinedPrompt.split(/\s+/).length < bloatedPrompt.split(/\s+/).length);
-
-    const baseRunRes = await fetch(`${base}/api/run-diff`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        prompt: concisePrompt,
-        files: [{ id: 'f1', name: 'requireSession.ts', content: 'export const x = 1;' }],
-        nodes: concise.nodes,
-        baselineCode: '',
-      }),
-    });
-    assert.equal(baseRunRes.status, 200);
-    const baseline = await baseRunRes.json();
-    assert.equal(baseline.thinkingLevel, 'medium');
-    assert.ok(baseline.mindFlow.some((s) => s.kind === 'branch' && s.pruned === true));
+    assert.equal(rephraseRes.status, 200);
+    const rephrased = await rephraseRes.json();
+    assert.equal(rephrased.thinkingLevel, 'minimal');
+    assert.ok(rephrased.afterTokens < rephrased.beforeTokens);
+    assert.ok(rephrased.savedPercent > 0);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

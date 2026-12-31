@@ -10,6 +10,7 @@ import {
   DEFAULT_MODEL,
   analyzePromptCircuit,
   executeCircuitRun,
+  rephrasePromptWithHelium,
   resolveApiKey,
 } from './geminiClient.mjs';
 import { createLruCache, createRateLimiter } from './rateLimit.mjs';
@@ -58,6 +59,16 @@ export function createServer() {
         return await handleAnalyze(req, res, responseCache);
       }
 
+      if (pathname === '/api/rephrase' && req.method === 'POST') {
+        const limit = checkRateLimit(req, res);
+        if (!limit.allowed) {
+          return sendJson(res, 429, {
+            error: `Rate limit reached (${limit.maxRequests}/min). Retry in ${limit.retryAfterSec}s.`,
+          });
+        }
+        return await handleRephrase(req, res, responseCache);
+      }
+
       if (pathname === '/api/run-diff' && req.method === 'POST') {
         const limit = checkRateLimit(req, res);
         if (!limit.allowed) {
@@ -74,7 +85,8 @@ export function createServer() {
 
       return await serveStatic(pathname, res);
     } catch (error) {
-      return sendJson(res, 500, {
+      const status = Number.isInteger(error?.status) ? error.status : 500;
+      return sendJson(res, status, {
         error: error instanceof Error ? error.message : 'Internal server error.',
       });
     }
@@ -93,7 +105,8 @@ async function handleAnalyze(req, res, responseCache) {
   }
 
   const { apiKey, source } = resolveApiKey(req);
-  const cacheKey = hashPayload({ route: 'analyze', source, prompt, files, targetApp });
+  const keyScope = apiKey ? hashPayload(apiKey) : source;
+  const cacheKey = hashPayload({ route: 'analyze', keyScope, prompt, files, targetApp });
   const cached = responseCache.get(cacheKey);
   if (cached) {
     return sendJson(res, 200, { ...cached, cached: true });
@@ -107,6 +120,29 @@ async function handleAnalyze(req, res, responseCache) {
   });
 
   const payload = { ...analysis, telemetry, cached: false };
+  responseCache.set(cacheKey, payload);
+  return sendJson(res, 200, payload);
+}
+
+async function handleRephrase(req, res, responseCache) {
+  const body = await readJsonBody(req);
+  const prompt = String(body?.prompt || '').trim();
+  const files = sanitizeFiles(body?.files);
+
+  if (!prompt) {
+    return sendJson(res, 400, { error: 'Enter a prompt to rephrase.' });
+  }
+
+  const { apiKey, source } = resolveApiKey(req);
+  const keyScope = apiKey ? hashPayload(apiKey) : source;
+  const cacheKey = hashPayload({ route: 'rephrase', keyScope, prompt, files });
+  const cached = responseCache.get(cacheKey);
+  if (cached) {
+    return sendJson(res, 200, { ...cached, cached: true });
+  }
+
+  const result = await rephrasePromptWithHelium({ prompt, files, apiKey });
+  const payload = { ...result, cached: false };
   responseCache.set(cacheKey, payload);
   return sendJson(res, 200, payload);
 }
@@ -125,7 +161,8 @@ async function handleRunDiff(req, res, responseCache) {
   }
 
   const { apiKey, source } = resolveApiKey(req);
-  const cacheKey = hashPayload({ route: 'run', source, prompt, files, nodes, targetApp });
+  const keyScope = apiKey ? hashPayload(apiKey) : source;
+  const cacheKey = hashPayload({ route: 'run', keyScope, prompt, files, nodes, targetApp });
   let execution = responseCache.get(cacheKey);
   let cached = true;
 
@@ -153,7 +190,8 @@ async function handleRunDiff(req, res, responseCache) {
 async function serveStatic(pathname, res) {
   const relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
   const resolved = path.resolve(PUBLIC_DIR, relPath);
-  if (!resolved.startsWith(PUBLIC_DIR)) {
+  const safePrefix = PUBLIC_DIR.endsWith(path.sep) ? PUBLIC_DIR : `${PUBLIC_DIR}${path.sep}`;
+  if (resolved !== PUBLIC_DIR && !resolved.startsWith(safePrefix)) {
     return sendJson(res, 403, { error: 'Forbidden' });
   }
 
@@ -177,16 +215,27 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
+function createHttpError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
 async function readJsonBody(req) {
   const chunks = [];
   let totalBytes = 0;
   for await (const chunk of req) {
     totalBytes += chunk.length;
-    if (totalBytes > 512 * 1024) throw new Error('Request payload too large.');
+    if (totalBytes > 512 * 1024) throw createHttpError(413, 'Request payload too large.');
     chunks.push(chunk);
   }
   const raw = Buffer.concat(chunks).toString('utf-8').trim();
-  return raw ? JSON.parse(raw) : {};
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw createHttpError(400, 'Invalid JSON payload.');
+  }
 }
 
 function sanitizeTargetApp(value) {
@@ -208,17 +257,20 @@ function sanitizeFiles(rawFiles) {
 
 function sanitizeNodes(rawNodes) {
   if (!Array.isArray(rawNodes)) return [];
-  return rawNodes.slice(0, 8).map((n, idx) => ({
-    id: String(n?.id || `node-${idx}`),
-    stage: String(n?.stage || 'intent'),
-    title: String(n?.title || 'Block').slice(0, 60),
-    summary: String(n?.summary || '').slice(0, 180),
-    detail: String(n?.detail || '').slice(0, 1200),
-    health: String(n?.health || 'strong'),
-    suggestion: String(n?.suggestion || '').slice(0, 300),
-    tokenWeight: Math.max(1, Number(n?.tokenWeight) || 20),
-    enabled: Boolean(n?.enabled),
-  }));
+  return rawNodes.slice(0, 8).map((n, idx) => {
+    const parsedWeight = Number(n?.tokenWeight);
+    return {
+      id: String(n?.id || `node-${idx}`),
+      stage: String(n?.stage || 'intent'),
+      title: String(n?.title || 'Block').slice(0, 60),
+      summary: String(n?.summary || '').slice(0, 180),
+      detail: String(n?.detail || '').slice(0, 1200),
+      health: String(n?.health || 'strong'),
+      suggestion: String(n?.suggestion || '').slice(0, 300),
+      tokenWeight: Number.isFinite(parsedWeight) ? Math.max(0, parsedWeight) : 20,
+      enabled: Boolean(n?.enabled),
+    };
+  });
 }
 
 function hashPayload(obj) {

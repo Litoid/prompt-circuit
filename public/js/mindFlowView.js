@@ -1,7 +1,7 @@
-// made by alienGraphs | Tab 2 Live Mind visual AI thinking flow graph with alienGraphs Cyan/Mint styling
+// made by alienGraphs | Tab 2 Live Mind visual AI thinking flow graph with token icons and playback
 
 import { esc } from './escape.js';
-import { icon } from './icons.js';
+import { formatTokens, icon } from './icons.js';
 
 const KIND_ICONS = {
   intent: 'target',
@@ -25,10 +25,10 @@ export function renderMindFlow({
       <div class="mind-empty">
         <div class="mind-empty-icon">${icon('brain', 26, '#38d9f5')}</div>
         <strong>Visual AI Mind Flow</strong>
-        <p>Tap <b>Live Mind</b> to watch Gemini Helium parse intent, scan context, branch approaches, and check limits — with icons &amp; wires instead of walls of text.</p>
+        <p>Watch Gemini Helium parse intent, scan context, branch approaches, and check limits — with icons &amp; wires instead of walls of text.</p>
         <button type="button" class="elastic-btn primary" data-action="run-live-mind" ${isBusy ? 'disabled' : ''}>
           ${icon('play', 14)}
-          <span>Run Live Mind</span>
+          <span>${isBusy ? 'Tracing...' : 'Run Live Mind'}</span>
         </button>
       </div>
     `;
@@ -45,13 +45,9 @@ export function renderMindFlow({
   const linearAfter = [];
   let seenBranch = false;
   for (const s of steps) {
-    if (s.kind === 'branch') {
-      seenBranch = true;
-    } else if (!seenBranch) {
-      linearBefore.push(s);
-    } else {
-      linearAfter.push(s);
-    }
+    if (s.kind === 'branch') seenBranch = true;
+    else if (!seenBranch) linearBefore.push(s);
+    else linearAfter.push(s);
   }
 
   const stepIndexMap = new Map(steps.map((s, idx) => [s.id, idx]));
@@ -72,7 +68,7 @@ export function renderMindFlow({
       >
         <span class="mind-icon icon-${esc(step.status)}">${icon(iconName, 14)}</span>
         <span class="mind-label">${esc(step.label)}</span>
-        <span class="mind-tok">${step.pruned ? 'pruned' : `${step.tokens}t`}</span>
+        <span class="tok-chip">${step.pruned ? 'pruned' : `${icon('tokens', 10, '#38d9f5')}<span>${formatTokens(step.tokens)}</span>`}</span>
       </button>
     `;
   };
@@ -114,11 +110,15 @@ export function renderMindFlow({
           <button type="button" class="elastic-btn icon-only" data-action="step-mind" aria-label="Next thought step" title="Step forward">
             ${icon('step', 14)}
           </button>
+          <button type="button" class="elastic-btn compact-btn" data-action="run-live-mind" ${isBusy ? 'disabled' : ''} title="Re-run Live Mind">
+            ${icon('zap', 13)}
+            <span>Re-run</span>
+          </button>
           <span class="mind-counter">${Math.min(activeStepIndex + 1, steps.length)}/${steps.length}</span>
         </div>
 
         <div class="mind-stats-inline">
-          <span class="info-pill">${totalThoughtTokens}t mind</span>
+          <span class="info-pill">${icon('tokens', 11, '#38d9f5')}<span>${formatTokens(totalThoughtTokens)} tok</span></span>
           ${telemetry ? `<span class="info-pill">-${telemetry.savingsPercent}% waste</span>` : ''}
           <button type="button" class="elastic-btn compact-btn ${showDiff ? 'primary' : ''}" data-action="toggle-mind-diff">
             ${icon('diff', 13)}
@@ -146,7 +146,7 @@ export function renderMindFlow({
                   <i class="dot-${esc(selectedStep.status)}"></i>
                   <strong>${esc(selectedStep.label)}</strong>
                 </span>
-                <span class="info-pill">${selectedStep.pruned ? 'pruned' : `${selectedStep.tokens}t`}</span>
+                <span class="info-pill">${selectedStep.pruned ? 'pruned' : `${icon('tokens', 11, '#38d9f5')}<span>${formatTokens(selectedStep.tokens)} tok</span>`}</span>
               </div>
               <p>${esc(selectedStep.thought)}</p>
             </div>

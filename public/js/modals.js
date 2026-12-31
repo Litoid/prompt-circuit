@@ -1,15 +1,22 @@
-// made by alienGraphs | Modal renderers for attaching file snippets and optional session API key
+// made by alienGraphs | Modals for attaching file snippets and local-device Gemini API key storage
 
 import { esc } from './escape.js';
 import { icon } from './icons.js';
+
+// ===== MASKED KEY HELPER =====
+function maskKey(key = '') {
+  const clean = String(key || '').trim();
+  if (clean.length <= 10) return clean ? '••••••••' : '';
+  return `${clean.slice(0, 6)}••••••${clean.slice(-4)}`;
+}
 
 // ===== FILE SNIPPET MODAL =====
 export function renderFileModal() {
   return `
     <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Attach code snippet">
       <form class="modal-sheet" id="file-snippet-form">
-        <div class="modal-header">
-          <h2 class="modal-title">Attach Code Snippet</h2>
+        <div class="modal-head">
+          <strong>Attach Code Snippet</strong>
           <button type="button" class="elastic-btn icon-only" data-action="close-modal" aria-label="Close">
             ${icon('x', 16)}
           </button>
@@ -22,11 +29,11 @@ export function renderFileModal() {
           placeholder="Paste relevant code, interface, or function snippet..."
           required
         ></textarea>
-        <div class="modal-footer">
+        <div class="modal-actions">
           <button type="button" class="elastic-btn" data-action="close-modal">Cancel</button>
           <button type="submit" class="elastic-btn primary">
             ${icon('filePlus', 15)}
-            <span>Attach to Circuit</span>
+            <span>Attach</span>
           </button>
         </div>
       </form>
@@ -34,36 +41,46 @@ export function renderFileModal() {
   `;
 }
 
-// ===== SESSION KEY MODAL =====
-export function renderKeyModal(currentKey) {
+// ===== LOCAL-DEVICE GEMINI KEY MODAL =====
+export function renderKeyModal({ currentKey, rememberKey }) {
+  const masked = maskKey(currentKey);
   return `
-    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Session Gemini API Key">
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Gemini API Key">
       <form class="modal-sheet" id="session-key-form">
-        <div class="modal-header">
-          <h2 class="modal-title">Session Gemini API Key</h2>
+        <div class="modal-head">
+          <strong>Gemini API Key</strong>
           <button type="button" class="elastic-btn icon-only" data-action="close-modal" aria-label="Close">
             ${icon('x', 16)}
           </button>
         </div>
-        <p class="modal-note">
-          Kept in tab memory only (never stored on disk). Leave blank to use the hosted runtime.
+        <p class="modal-copy">
+          Runs real <strong>Gemini Helium</strong> (minimal/low/medium). Your key stays only on this device and is sent over HTTPS — never stored on the server.
         </p>
+        ${
+          masked
+            ? `<div class="saved-key-pill">${icon('check', 13, '#34eab0')} <span>Active key: <code>${esc(masked)}</code></span></div>`
+            : ''
+        }
         <input
           type="password"
           class="field-input"
           name="apiKey"
           value="${esc(currentKey)}"
-          placeholder="AIza..."
+          placeholder="Paste AIza... key from Google AI Studio"
           autocomplete="off"
         />
-        <div class="modal-footer">
+        <label class="checkbox-row">
+          <input type="checkbox" name="remember" ${rememberKey ? 'checked' : ''} />
+          <span>Remember securely on this device (survives reload)</span>
+        </label>
+        <div class="modal-actions">
           <button type="button" class="elastic-btn" data-action="clear-key">
-            ${icon('trash', 15)}
-            <span>Clear</span>
+            ${icon('trash', 14)}
+            <span>Forget Key</span>
           </button>
           <button type="submit" class="elastic-btn primary">
-            ${icon('key', 15)}
-            <span>Apply Key</span>
+            ${icon('key', 14)}
+            <span>Save Key</span>
           </button>
         </div>
       </form>
