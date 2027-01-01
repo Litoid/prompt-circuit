@@ -12,3 +12,7 @@ tests/
 *.d.ts
 *.tsbuildinfo
 README.md
+.firebaserc
+node_modules/
+*.log
+.DS_Store

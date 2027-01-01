@@ -1,17 +1,65 @@
-// made by alienGraphs | Delegated click and state sync handlers for VisualPrompter
+// made by alienGraphs | Delegated actions executing real Fix operations, live Prompt Score updates, and Undo
 
-import { runLiveHeuristic } from './liveHeuristic.js';
+import { computePromptScore, runLiveHeuristic } from './liveHeuristic.js';
 import { STARTER_PRESETS } from './presets.js';
 
-// ===== LIVE RECOMPUTE HELPER =====
+// ===== LIVE SCORE & STATE SYNC =====
 export function syncLiveState(state) {
   const live = runLiveHeuristic(state.prompt, state.files);
   state.nodes = live.nodes;
   state.density = live.density;
+  state.promptScore = live.promptScore;
   state.rawTokens = live.rawTokens;
-  state.canCompress = live.canCompress;
-  state.refinedPrompt = live.compressedPrompt || '';
   state.isLiveHeuristic = true;
+}
+
+export function recalcScoreOnly(state) {
+  state.promptScore = computePromptScore(state.nodes, state.density);
+}
+
+// ===== REAL EXECUTABLE FIX HANDLER =====
+function applyRealNodeFix({ node, state, render, runRephrase }) {
+  const fix = node.fixAction || {};
+
+  if (fix.type === 'remove_file') {
+    const targetId = fix.targetFileId;
+    const targetName = String(fix.targetFileName || '').toLowerCase();
+    state.files = state.files.filter(
+      (f) => f.id !== targetId && (!targetName || !f.name.toLowerCase().includes(targetName))
+    );
+    state.nodes = state.nodes.map((n) =>
+      n.id === node.id
+        ? { ...n, health: 'green', enabled: true, fixed: true, tokenWeight: 0, summary: 'Unused file removed', detail: 'No extraneous files attached.' }
+        : n
+    );
+    recalcScoreOnly(state);
+    render();
+    return;
+  }
+
+  if (fix.type === 'rephrase') {
+    void runRephrase();
+    return;
+  }
+
+  if (fix.type === 'open_file_modal') {
+    state.modal = 'file';
+    render();
+    return;
+  }
+
+  const clause = String(fix.text || '').trim();
+  if (clause && !state.prompt.toLowerCase().includes(clause.toLowerCase().slice(0, 24))) {
+    const sep = state.prompt.trim().endsWith('.') ? ' ' : '. ';
+    state.prompt = state.prompt.trim() ? `${state.prompt.trim()}${sep}${clause}` : clause;
+  }
+  state.nodes = state.nodes.map((n) =>
+    n.id === node.id
+      ? { ...n, health: 'green', enabled: true, fixed: true, detail: clause || n.detail, summary: 'Added to prompt' }
+      : n
+  );
+  recalcScoreOnly(state);
+  render();
 }
 
 // ===== CLICK ACTION HANDLER =====
@@ -21,7 +69,9 @@ export function handleClickAction({
   state,
   render,
   syncHealth,
+  clearStoredKey,
   runDeepAnalyze,
+  runRephrase,
   runLiveMind,
   startPlayback,
   stopPlayback,
@@ -29,6 +79,10 @@ export function handleClickAction({
 }) {
   if (action === 'set-main-tab') {
     state.mainTab = btn.dataset.tab;
+    if (state.mainTab === 'mind' && !state.runResult && state.prompt.trim()) {
+      void runLiveMind();
+      return;
+    }
     render();
   } else if (action === 'set-output-tab') {
     state.outputTab = btn.dataset.tab;
@@ -43,7 +97,7 @@ export function handleClickAction({
     state.modal = null;
     render();
   } else if (action === 'clear-key') {
-    state.byokKey = '';
+    clearStoredKey();
     state.modal = null;
     void syncHealth();
   } else if (action === 'dismiss-error') {
@@ -59,10 +113,17 @@ export function handleClickAction({
     state.prompt = preset.prompt;
     state.files = preset.files.map((f) => ({ ...f }));
     state.baselineCode = '';
+    state.runResult = null;
+    state.rephraseNote = '';
+    state.previousPrompt = '';
     syncLiveState(state);
     render();
-  } else if (action === 'apply-compressed' && state.canCompress && state.refinedPrompt) {
-    state.prompt = state.refinedPrompt;
+  } else if (action === 'rephrase-prompt') {
+    void runRephrase();
+  } else if (action === 'undo-rephrase' && state.previousPrompt) {
+    state.prompt = state.previousPrompt;
+    state.previousPrompt = '';
+    state.rephraseNote = '';
     syncLiveState(state);
     render();
   } else if (action === 'deep-analyze') {
@@ -75,16 +136,16 @@ export function handleClickAction({
     render();
   } else if (action === 'toggle-node') {
     const id = btn.dataset.nodeId;
-    const nextNodes = state.nodes.map((n) => (n.id === id ? { ...n, enabled: !n.enabled } : n));
-    state.nodes = nextNodes;
-    if (state.runResult) void runLiveMind(nextNodes);
-    else render();
+    state.nodes = state.nodes.map((n) => (n.id === id ? { ...n, enabled: !n.enabled } : n));
+    recalcScoreOnly(state);
+    if (state.runResult && state.mainTab === 'mind') {
+      void runLiveMind(state.nodes);
+    } else {
+      render();
+    }
   } else if (action === 'apply-suggestion') {
-    const id = btn.dataset.nodeId;
-    state.nodes = state.nodes.map((n) =>
-      n.id === id ? { ...n, detail: n.suggestion, health: 'green', enabled: true, summary: 'Fixed' } : n
-    );
-    render();
+    const node = state.nodes.find((n) => n.id === btn.dataset.nodeId);
+    if (node) applyRealNodeFix({ node, state, render, runRephrase });
   } else if (action === 'toggle-mind-play') {
     if (state.isPlaying) {
       stopPlayback();
@@ -120,7 +181,7 @@ export function handleClickAction({
     };
     render();
   } else if (action === 'copy-preflight') {
-    void copyText(state.canCompress && state.refinedPrompt ? state.refinedPrompt : state.prompt, 'copiedPrompt');
+    void copyText(state.prompt, 'copiedPrompt');
   } else if (action === 'copy-output') {
     const text =
       state.outputTab === 'preflight'

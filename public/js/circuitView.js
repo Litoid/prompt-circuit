@@ -1,7 +1,8 @@
-// made by alienGraphs | Sleek slim single-row 4-color vertical circuit pills matching Tab 2 density
+// made by alienGraphs | Sleek slim single-row 4-color circuit pills with token icons and executable Fix actions
 
 import { esc } from './escape.js';
-import { icon } from './icons.js';
+import { formatTokens, icon } from './icons.js';
+import { getNodePointContribution } from './liveHeuristic.js';
 
 const STAGE_META = {
   intent: { label: 'Goal', iconName: 'target' },
@@ -17,6 +18,14 @@ const STATE_LABELS = {
   red: 'Bad',
   gray: 'Missing',
 };
+
+function getFixButtonLabel(node) {
+  const type = node.fixAction?.type;
+  if (type === 'remove_file') return 'Remove File';
+  if (type === 'rephrase') return 'Rephrase';
+  if (type === 'open_file_modal') return 'Attach File';
+  return 'Add to Prompt';
+}
 
 // ===== VERTICAL CIRCUIT RENDERER =====
 export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
@@ -41,11 +50,16 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
       const nextNode = nodes[index + 1];
       const wireActive =
         node.enabled && health !== 'gray' && (!nextNode || (nextNode.enabled && nextNode.health !== 'gray'));
+      const pts = getNodePointContribution(node);
+      const showFix = !node.fixed && health !== 'green' && Boolean(node.suggestion || node.fixAction);
 
       const drawerHtml = isExpanded
         ? `
           <div class="node-drawer">
-            <div class="node-drawer-note">${esc(node.summary)}</div>
+            <div class="node-drawer-head">
+              <span class="node-drawer-note">${esc(node.summary)}</span>
+              <span class="info-pill">+${pts} pts</span>
+            </div>
             <textarea
               class="code-textarea"
               rows="2"
@@ -55,7 +69,7 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
               placeholder="Add concise ${esc(meta.label.toLowerCase())}..."
             >${esc(node.detail)}</textarea>
             ${
-              node.suggestion
+              showFix
                 ? `
                   <div class="suggestion-row">
                     <span>${esc(node.suggestion)}</span>
@@ -67,7 +81,7 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
                       ${isBusy ? 'disabled' : ''}
                     >
                       ${icon('wand', 12)}
-                      <span>Fix</span>
+                      <span>${esc(getFixButtonLabel(node))}</span>
                     </button>
                   </div>
                 `
@@ -109,7 +123,10 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
                 <span class="node-title">${esc(meta.label)}</span>
                 <span class="health-pill pill-${health}">${STATE_LABELS[health]}</span>
                 <span class="node-hint">${esc(node.summary)}</span>
-                <span class="tok-pill">${Number(node.tokenWeight) || 0}t</span>
+                <span class="tok-chip" title="${Number(node.tokenWeight) || 0} tokens">
+                  ${icon('tokens', 11, '#38d9f5')}
+                  <span>${formatTokens(node.tokenWeight)}</span>
+                </span>
               </div>
 
               <button
@@ -118,8 +135,8 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
                 data-action="toggle-node"
                 data-node-id="${esc(node.id)}"
                 ${isBusy ? 'disabled' : ''}
-                aria-label="${node.enabled ? 'Disconnect' : 'Reconnect'} ${esc(meta.label)}"
-                title="${node.enabled ? 'Disconnect block' : 'Enable block'}"
+                aria-label="${node.enabled ? 'Disconnect' : 'Enable'} ${esc(meta.label)}"
+                title="${node.enabled ? 'Disconnect block from Prompt Score' : 'Enable block'}"
               >
                 ${icon('power', 14)}
               </button>
