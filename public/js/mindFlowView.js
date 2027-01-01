@@ -18,6 +18,8 @@ export function renderMindFlow({
   isPlaying,
   selectedStepId,
   showDiff,
+  showCompare = false,
+  snapshotCount = 0,
   isBusy,
 }) {
   if (!runResult) {
@@ -26,10 +28,16 @@ export function renderMindFlow({
         <div class="mind-empty-icon">${icon('brain', 26, '#38d9f5')}</div>
         <strong>Visual AI Mind Flow</strong>
         <p>Watch Gemini Helium parse intent, scan context, branch approaches, and check limits — with icons &amp; wires instead of walls of text.</p>
-        <button type="button" class="elastic-btn primary" data-action="run-live-mind" ${isBusy ? 'disabled' : ''}>
-          ${icon('play', 14)}
-          <span>${isBusy ? 'Tracing...' : 'Run Live Mind'}</span>
-        </button>
+        <div class="mind-controls">
+          <button type="button" class="elastic-btn primary" data-action="run-live-mind" ${isBusy ? 'disabled' : ''}>
+            ${icon('play', 14)}
+            <span>${isBusy ? 'Tracing...' : 'Run Live Mind'}</span>
+          </button>
+          <button type="button" class="elastic-btn ${showCompare ? 'primary' : ''}" data-action="toggle-compare">
+            ${icon('compare', 14)}
+            <span>A/B${snapshotCount ? ` (${snapshotCount})` : ''}</span>
+          </button>
+        </div>
       </div>
     `;
   }
@@ -77,6 +85,7 @@ export function renderMindFlow({
     <div class="mind-wire" aria-hidden="true">
       <svg class="wire-svg" width="24" height="14" viewBox="0 0 24 14">
         <line x1="12" y1="0" x2="12" y2="14" class="${active ? 'wire-active wire-cyan' : 'wire-bypassed'}" />
+        ${active ? '<line x1="12" y1="0" x2="12" y2="14" class="wire-pulse wire-cyan" />' : ''}
       </svg>
     </div>
   `;
@@ -120,6 +129,10 @@ export function renderMindFlow({
         <div class="mind-stats-inline">
           <span class="info-pill">${icon('tokens', 11, '#38d9f5')}<span>${formatTokens(totalThoughtTokens)} tok</span></span>
           ${telemetry ? `<span class="info-pill">-${telemetry.savingsPercent}% waste</span>` : ''}
+          <button type="button" class="elastic-btn compact-btn ${showCompare ? 'primary' : ''}" data-action="toggle-compare" title="Compare before/after runs">
+            ${icon('compare', 13)}
+            <span>A/B</span>
+          </button>
           <button type="button" class="elastic-btn compact-btn ${showDiff ? 'primary' : ''}" data-action="toggle-mind-diff">
             ${icon('diff', 13)}
             <span>Diff</span>

@@ -1,6 +1,7 @@
 // made by alienGraphs | Delegated actions executing real Fix operations, live Prompt Score updates, and Undo
 
 import { computePromptScore, runLiveHeuristic } from './liveHeuristic.js';
+import { handlePhase2Action, syncMissionCompletion } from './phase2Actions.js';
 import { STARTER_PRESETS } from './presets.js';
 
 // ===== LIVE SCORE & STATE SYNC =====
@@ -11,10 +12,12 @@ export function syncLiveState(state) {
   state.promptScore = live.promptScore;
   state.rawTokens = live.rawTokens;
   state.isLiveHeuristic = true;
+  syncMissionCompletion(state);
 }
 
 export function recalcScoreOnly(state) {
   state.promptScore = computePromptScore(state.nodes, state.density);
+  syncMissionCompletion(state);
 }
 
 // ===== REAL EXECUTABLE FIX HANDLER =====
@@ -77,6 +80,9 @@ export function handleClickAction({
   stopPlayback,
   copyText,
 }) {
+  if (handlePhase2Action({ action, btn, state, render, copyText, syncLiveState })) {
+    return;
+  }
   if (action === 'set-main-tab') {
     state.mainTab = btn.dataset.tab;
     if (state.mainTab === 'mind' && !state.runResult && state.prompt.trim()) {

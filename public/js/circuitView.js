@@ -100,6 +100,7 @@ export function renderVerticalCircuit({ nodes, expandedId, isBusy }) {
                   x1="12" y1="0" x2="12" y2="14"
                   class="${wireActive ? `wire-active wire-${health}` : 'wire-bypassed'}"
                 />
+                ${wireActive ? `<line x1="12" y1="0" x2="12" y2="14" class="wire-pulse wire-${health}" />` : ''}
               </svg>
             </div>
           `
