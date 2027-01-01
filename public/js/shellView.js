@@ -5,7 +5,15 @@ import { formatTokens, icon } from './icons.js';
 import { STARTER_PRESETS } from './presets.js';
 
 // ===== TOP BAR RENDERER =====
-export function renderTopBar({ runtimeMode, byokKey, thinkingLevel }) {
+export function renderTopBar({
+  runtimeMode,
+  byokKey,
+  thinkingLevel,
+  completedMissions = 0,
+  totalMissions = 4,
+  showMissionPicker = false,
+  copiedShare = false,
+}) {
   const modeLabel = runtimeMode === 'live' ? `Helium · ${thinkingLevel || 'low'}` : 'Preview';
   return `
     <header class="top-bar">
@@ -18,6 +26,25 @@ export function renderTopBar({ runtimeMode, byokKey, thinkingLevel }) {
       </div>
 
       <div class="top-actions">
+        <button
+          type="button"
+          class="elastic-btn mission-nav-btn ${showMissionPicker ? 'primary' : ''}"
+          data-action="toggle-missions"
+          aria-label="Toggle Prompt Circuit Missions"
+          title="Circuit Missions (${completedMissions}/${totalMissions} cleared)"
+        >
+          ${icon('trophy', 14, showMissionPicker ? '#041914' : '#34eab0')}
+          <span>${completedMissions}/${totalMissions}</span>
+        </button>
+        <button
+          type="button"
+          class="elastic-btn icon-only"
+          data-action="share-circuit"
+          aria-label="Copy shareable circuit link"
+          title="${copiedShare ? 'Link copied!' : 'Copy shareable circuit link'}"
+        >
+          ${copiedShare ? icon('check', 15, '#34eab0') : icon('share', 15)}
+        </button>
         <span class="status-badge" title="${runtimeMode === 'live' ? 'Live Gemini Helium adaptive runtime' : 'Preview mode — tap key for live Gemini Helium'}">
           <span class="status-dot ${esc(runtimeMode)}"></span>
           <span>${esc(modeLabel)}</span>

@@ -3,13 +3,17 @@
 import { handleClickAction, recalcScoreOnly, syncLiveState } from './actions.js';
 import { analyzeCircuit, fetchHealth, rephrasePrompt, runCircuitDiff } from './api.js';
 import { renderVerticalCircuit } from './circuitView.js';
-import { createBusyController, loadSavedKey, saveKeyToDevice } from './deviceSession.js';
+import { loadSnapshots } from './compareStore.js';
+import { createBusyController, createPlaybackController, loadSavedKey, saveKeyToDevice } from './deviceSession.js';
 import { renderDiffOutput } from './diffView.js';
 import { esc } from './escape.js';
 import { formatTokens, icon } from './icons.js';
 import { runLiveHeuristic } from './liveHeuristic.js';
 import { renderMindFlow } from './mindFlowView.js';
+import { getMissionById, loadCompletedMissions, MISSIONS } from './missions.js';
 import { renderFileModal, renderKeyModal } from './modals.js';
+import { buildCurrentSnapshot, captureRunSnapshot, hydrateFromUrlHash, syncMissionCompletion } from './phase2Actions.js';
+import { renderComparePanel, renderMissionHud } from './phase2View.js';
 import { STARTER_PRESETS } from './presets.js';
 import {
   renderBusyBanner,
@@ -22,6 +26,7 @@ import {
 // ===== STATE INITIALIZATION =====
 const initialPreset = STARTER_PRESETS[2];
 const initialLive = runLiveHeuristic(initialPreset.prompt, initialPreset.files);
+const initialSnapshots = loadSnapshots();
 
 const state = {
   runtimeMode: 'simulation',
@@ -53,11 +58,21 @@ const state = {
   modal: null,
   copiedPrompt: false,
   copiedOutput: false,
+  copiedShare: false,
+  activeMissionId: null,
+  missionEval: null,
+  completedMissions: loadCompletedMissions(),
+  showMissionPicker: false,
+  snapshots: initialSnapshots,
+  pinnedSnapshotId: initialSnapshots[0]?.id || null,
+  showCompare: false,
 };
 
-let playbackTimer = null;
 const rootEl = document.getElementById('app');
 const busy = createBusyController(state, render);
+const playback = createPlaybackController(state, render);
+const stopPlayback = () => playback.stop();
+const startPlayback = (fromStart = false) => playback.start(fromStart);
 
 // ===== RENDER SHELL =====
 function render() {
@@ -79,14 +94,32 @@ function render() {
         ? renderKeyModal({ currentKey: state.byokKey, rememberKey: state.rememberKey })
         : '';
 
+  const activeMission = getMissionById(state.activeMissionId);
+
   rootEl.innerHTML = `
-    ${renderTopBar({ runtimeMode: state.runtimeMode, byokKey: state.byokKey, thinkingLevel: state.thinkingLevel })}
+    ${renderTopBar({
+      runtimeMode: state.runtimeMode,
+      byokKey: state.byokKey,
+      thinkingLevel: state.thinkingLevel,
+      completedMissions: state.completedMissions.length,
+      totalMissions: MISSIONS.length,
+      showMissionPicker: state.showMissionPicker,
+      copiedShare: state.copiedShare,
+    })}
     ${errorBanner}
     ${renderMainTabs(state.mainTab)}
     ${renderBusyBanner({ isBusy: state.isBusy, busySubtext: state.busySubtext })}
 
     <main class="workspace-grid">
       <div class="panel-card ${state.mainTab === 'mind' ? 'mobile-hidden' : ''}">
+        <div id="live-mission-slot">
+          ${renderMissionHud({
+            activeMission,
+            evaluation: state.missionEval,
+            completedIds: state.completedMissions,
+            showPicker: state.showMissionPicker,
+          })}
+        </div>
         ${renderComposer({
           prompt: state.prompt,
           files: state.files,
@@ -119,7 +152,15 @@ function render() {
           isPlaying: state.isPlaying,
           selectedStepId: state.selectedStepId,
           showDiff: state.showDiff,
+          showCompare: state.showCompare,
+          snapshotCount: state.snapshots.length,
           isBusy: state.isBusy,
+        })}
+        ${renderComparePanel({
+          snapshots: state.snapshots,
+          pinnedSnapshotId: state.pinnedSnapshotId,
+          currentSnap: buildCurrentSnapshot(state, 'Current'),
+          showCompare: state.showCompare,
         })}
         ${
           state.showDiff && state.runResult
@@ -140,8 +181,17 @@ function render() {
 
 function updateLiveSlotsOnly() {
   syncLiveState(state);
+  const missionSlot = document.getElementById('live-mission-slot');
   const densitySlot = document.getElementById('live-density-slot');
   const circuitSlot = document.getElementById('live-circuit-slot');
+  if (missionSlot) {
+    missionSlot.innerHTML = renderMissionHud({
+      activeMission: getMissionById(state.activeMissionId),
+      evaluation: state.missionEval,
+      completedIds: state.completedMissions,
+      showPicker: state.showMissionPicker,
+    });
+  }
   if (densitySlot) {
     densitySlot.innerHTML = renderScoreBar({
       promptScore: state.promptScore,
@@ -157,39 +207,6 @@ function updateLiveSlotsOnly() {
       isBusy: state.isBusy,
     });
   }
-}
-
-// ===== PLAYBACK ENGINE =====
-function stopPlayback() {
-  if (playbackTimer) {
-    window.clearInterval(playbackTimer);
-    playbackTimer = null;
-  }
-  state.isPlaying = false;
-}
-
-function startPlayback(fromStart = false) {
-  const total = state.runResult?.mindFlow?.length || 0;
-  if (!total) return;
-  stopPlayback();
-  if (fromStart || state.activeStepIndex >= total - 1) {
-    state.activeStepIndex = 0;
-    state.selectedStepId = state.runResult.mindFlow[0]?.id || null;
-  }
-  state.isPlaying = true;
-  render();
-
-  playbackTimer = window.setInterval(() => {
-    const steps = state.runResult?.mindFlow || [];
-    if (state.activeStepIndex >= steps.length - 1) {
-      stopPlayback();
-      render();
-      return;
-    }
-    state.activeStepIndex += 1;
-    state.selectedStepId = steps[state.activeStepIndex]?.id || null;
-    render();
-  }, 750);
 }
 
 // ===== API ACTIONS =====
@@ -284,6 +301,8 @@ async function runLiveMind(overrideNodes) {
       state.baselineTokens = executed.telemetry.totalTokens;
     }
     state.runResult = executed;
+    syncMissionCompletion(state);
+    captureRunSnapshot(state, `Mind · ${state.promptScore?.score ?? 0}`);
     busy.stop();
     startPlayback(true);
     return;
@@ -301,10 +320,7 @@ async function copyText(text, field) {
     await navigator.clipboard.writeText(text);
     state[field] = true;
     render();
-    window.setTimeout(() => {
-      state[field] = false;
-      render();
-    }, 1400);
+    window.setTimeout(() => { state[field] = false; render(); }, 1400);
   } catch {
     state[field] = false;
   }
@@ -334,10 +350,7 @@ rootEl.addEventListener('click', (event) => {
     state,
     render,
     syncHealth,
-    clearStoredKey: () => {
-      state.byokKey = '';
-      saveKeyToDevice('', false);
-    },
+    clearStoredKey: () => { state.byokKey = ''; saveKeyToDevice('', false); },
     runDeepAnalyze,
     runRephrase,
     runLiveMind,
@@ -374,5 +387,6 @@ rootEl.addEventListener('submit', (event) => {
 });
 
 // ===== BOOTSTRAP =====
+hydrateFromUrlHash(state, syncLiveState);
 render();
 void syncHealth();

@@ -49,3 +49,42 @@ export function createBusyController(state, render) {
     },
   };
 }
+
+// ===== LIVE MIND PLAYBACK CONTROLLER =====
+export function createPlaybackController(state, render) {
+  let timer = null;
+
+  const stop = () => {
+    if (timer) {
+      window.clearInterval(timer);
+      timer = null;
+    }
+    state.isPlaying = false;
+  };
+
+  const start = (fromStart = false) => {
+    const total = state.runResult?.mindFlow?.length || 0;
+    if (!total) return;
+    stop();
+    if (fromStart || state.activeStepIndex >= total - 1) {
+      state.activeStepIndex = 0;
+      state.selectedStepId = state.runResult.mindFlow[0]?.id || null;
+    }
+    state.isPlaying = true;
+    render();
+
+    timer = window.setInterval(() => {
+      const steps = state.runResult?.mindFlow || [];
+      if (state.activeStepIndex >= steps.length - 1) {
+        stop();
+        render();
+        return;
+      }
+      state.activeStepIndex += 1;
+      state.selectedStepId = steps[state.activeStepIndex]?.id || null;
+      render();
+    }, 750);
+  };
+
+  return { start, stop };
+}
